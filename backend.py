@@ -17,7 +17,7 @@ from typing import List, Dict, Any, Optional, Tuple, Union
 import fitz  # PyMuPDF
 import faiss
 import numpy as np
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import SentenceTransformer, CrossEncoder
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 # Constants and Defaults
 DEFAULT_EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+DEFAULT_RERANKER_MODEL = os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 DEFAULT_LLM_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 DEFAULT_CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "800"))
 DEFAULT_CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
@@ -382,6 +383,51 @@ class EmbeddingManager:
         return query_embedding.astype(np.float32)
 
 
+class RerankerManager:
+    """Manages cross-encoder reranking using Sentence Transformers CrossEncoder."""
+    _reranker: Optional[CrossEncoder] = None
+    _model_name: str = DEFAULT_RERANKER_MODEL
+
+    @classmethod
+    def get_reranker(cls, model_name: Optional[str] = None) -> CrossEncoder:
+        """Lazily loads and caches the CrossEncoder reranker model."""
+        target_model = model_name or cls._model_name
+        if cls._reranker is None or cls._model_name != target_model:
+            logger.info(f"Loading cross-encoder reranker model: {target_model}")
+            cls._reranker = CrossEncoder(target_model)
+            cls._model_name = target_model
+        return cls._reranker
+
+    @classmethod
+    def rerank(
+        cls,
+        query: str,
+        results: List[RetrievalResult],
+        top_k: int,
+        model_name: Optional[str] = None
+    ) -> List[RetrievalResult]:
+        """Re-scores retrieved passages jointly with the query and returns top_k sorted results."""
+        if not results or not query.strip():
+            return results[:top_k]
+
+        import math
+        reranker = cls.get_reranker(model_name)
+        pairs = [(query, r.chunk.text) for r in results]
+        raw_logits = reranker.predict(pairs, show_progress_bar=False)
+
+        reranked: List[Tuple[RetrievalResult, float]] = []
+        for res, logit in zip(results, raw_logits):
+            # Sigmoid normalization maps raw MS MARCO logits to (0, 1)
+            norm_score = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, float(logit)))))
+            reranked.append((res, norm_score))
+
+        reranked.sort(key=lambda x: x[1], reverse=True)
+        return [
+            RetrievalResult(chunk=res.chunk, score=round(score, 4))
+            for res, score in reranked[:top_k]
+        ]
+
+
 # ============================================================================
 # BM25 Lexical Index & Acronym Resolution
 # ============================================================================
@@ -557,7 +603,8 @@ class FAISSVectorStore:
         top_k: int = DEFAULT_TOP_K,
         score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
         mode: str = "hybrid",
-        rrf_k: int = 60
+        rrf_k: int = 60,
+        rerank: bool = False
     ) -> List[RetrievalResult]:
         """
         Searches index using the specified retrieval mode:
@@ -565,9 +612,24 @@ class FAISSVectorStore:
           - 'dense':  Pure Dense Cosine Similarity (FAISS IndexFlatIP)
           - 'bm25':   Pure Sparse Lexical Search (BM25Okapi)
           - 'rrf':    Reciprocal Rank Fusion (1 / (rrf_k + rank)) combining Dense and BM25 rankings
+        When rerank=True and query_text is provided, fetches up to max(top_k * 4, 20)
+        candidates and re-scores them with RerankerManager (CrossEncoder).
         """
         if self.index.ntotal == 0 or len(self.chunks) == 0:
             return []
+
+        if rerank and query_text and query_text.strip():
+            candidate_k = min(max(top_k * 4, 20), self.index.ntotal)
+            candidates = self.similarity_search(
+                query_embedding=query_embedding,
+                query_text=query_text,
+                top_k=candidate_k,
+                score_threshold=score_threshold,
+                mode=mode,
+                rrf_k=rrf_k,
+                rerank=False
+            )
+            return RerankerManager.rerank(query_text.strip(), candidates, top_k=top_k)
 
         valid_modes = {"hybrid", "dense", "bm25", "rrf"}
         if mode not in valid_modes:
@@ -1181,12 +1243,13 @@ def query_pdf(
     top_k: int = DEFAULT_TOP_K,
     score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
     llm_client: Optional[LLMClient] = None,
-    chat_history: Optional[List[Dict[str, str]]] = None
+    chat_history: Optional[List[Dict[str, str]]] = None,
+    rerank: bool = False
 ) -> RAGResponse:
     """
     End-to-end question answering pipeline:
     1. Encodes query
-    2. Retrieves top-k matching chunks
+    2. Retrieves top-k matching chunks (optionally cross-encoder reranked)
     3. Synthesizes grounded answer using LLM
     4. Returns answer and source citations
     """
@@ -1198,7 +1261,8 @@ def query_pdf(
         query_embedding=query_vec,
         query_text=question,
         top_k=top_k,
-        score_threshold=score_threshold
+        score_threshold=score_threshold,
+        rerank=rerank
     )
 
     if llm_client is None:

@@ -572,3 +572,51 @@ def test_similarity_search_modes_bm25_dense_rrf():
 
     with pytest.raises(ValueError, match="Unsupported retrieval mode"):
         store.similarity_search(q_vec, query_text=q_text, mode="invalid_mode")
+
+
+def test_cross_encoder_reranking():
+    """Verifies RerankerManager and similarity_search(..., rerank=True) promote the most relevant passage."""
+    chunks = [
+        DocumentChunk(
+            text="Cluster nodes use standard DDR5 memory and dual 100GbE network interfaces.",
+            chunk_id="r_p1_c0",
+            document_id="r1",
+            document_name="spec.pdf",
+            page_number=1,
+            chunk_index=0
+        ),
+        DocumentChunk(
+            text="Error ERR_RAFT_409 indicates a stale Raft leader term was rejected by quorum.",
+            chunk_id="r_p2_c0",
+            document_id="r1",
+            document_name="spec.pdf",
+            page_number=2,
+            chunk_index=1
+        ),
+        DocumentChunk(
+            text="Nightly backups run at 02:00 UTC to object storage.",
+            chunk_id="r_p3_c0",
+            document_id="r1",
+            document_name="spec.pdf",
+            page_number=3,
+            chunk_index=2
+        ),
+    ]
+    embs = EmbeddingManager.encode_texts([c.text for c in chunks])
+    store = FAISSVectorStore(dimension=384)
+    store.add_chunks(chunks, embs)
+
+    q_text = "What does ERR_RAFT_409 mean?"
+    q_vec = EmbeddingManager.encode_query(q_text)
+    reranked = store.similarity_search(
+        q_vec,
+        query_text=q_text,
+        top_k=2,
+        score_threshold=0.0,
+        mode="rrf",
+        rerank=True
+    )
+
+    assert len(reranked) == 2
+    assert reranked[0].chunk.chunk_id == "r_p2_c0"
+    assert 0.0 < reranked[0].score <= 1.0

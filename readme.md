@@ -1,6 +1,6 @@
 # 📄 RAG BOT — High-Precision Conversational PDF Assistant
 
-[![Tests](https://img.shields.io/badge/pytest-26%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/pytest-28%20passed-brightgreen.svg)]()
 [![Retrieval Benchmark](https://img.shields.io/badge/MRR-1.000-blue.svg)]()
 [![Retrieval Accuracy](https://img.shields.io/badge/Top--1%20Accuracy-100%25%20(25--question%20eval)-blue.svg)]()
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.13-blue.svg)]()
@@ -186,6 +186,7 @@ python evaluate_rag.py
 | **BM25-only** | `96.0%` (48/50) | `0.920` | `100.0%` | `88.2%` |
 | **Dense-only** (`all-MiniLM-L6-v2`) | `96.0%` (48/50) | `0.897` | `94.4%` | `94.1%` |
 | **RRF** ($k=60$) | **`98.0%` (49/50)** | `0.915` | **`100.0%`** | **`94.1%`** |
+| **RRF + Cross-Encoder** (`ms-marco-MiniLM-L-6-v2`) | **`98.0%` (49/50)** | **`0.960`** | **`100.0%`** | **`94.1%`** |
 
 ### 3. Reproducible Performance Benchmark
 
@@ -247,6 +248,6 @@ rag-chatbot/
 - [x] Hybrid Sparse-Dense Search (BM25Okapi + FAISS IndexFlatIP).
 - [x] Automated Acronym Resolution & Contextual Query Expansion.
 - [x] Zero-Key Direct Answer Extractor & Built-in Saliency Synthesizer.
-- [ ] Cross-Encoder Reranking (`ms-marco-MiniLM-L-6-v2`) for complex multi-hop reasoning.
+- [x] Cross-Encoder Reranking (`ms-marco-MiniLM-L-6-v2`) for complex multi-hop reasoning.
 - [ ] Multi-document persistent collections with metadata filtering.
 - [ ] OCR pipeline integration for image-based PDFs.

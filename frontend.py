@@ -164,6 +164,11 @@ with st.sidebar:
         step=0.05,
         help="Cosine similarity score cutoff (-1.0 to 1.0)"
     )
+    enable_rerank = st.checkbox(
+        "Cross-Encoder Reranking",
+        value=False,
+        help="Re-score retrieved candidates with ms-marco-MiniLM-L-6-v2 for higher precision"
+    )
     st.caption("⚡ **Hybrid Search Active:** Dense FAISS + Sparse BM25 + Acronym Resolution")
 
     st.divider()
@@ -328,7 +333,8 @@ if user_input:
                     top_k=top_k,
                     score_threshold=score_threshold,
                     llm_client=llm_client,
-                    chat_history=st.session_state.messages
+                    chat_history=st.session_state.messages,
+                    rerank=enable_rerank
                 )
 
                 st.markdown(rag_response.answer)
