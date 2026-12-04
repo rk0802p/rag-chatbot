@@ -569,6 +569,58 @@ class FAISSVectorStore:
         self.bm25 = BM25Index()
         self.acronym_map: Dict[str, str] = {}
 
+    def has_document(self, document_id: str) -> bool:
+        """Returns True if any chunk in the store belongs to document_id."""
+        return any(c.document_id == document_id for c in self.chunks)
+
+    def list_documents(self) -> List[Dict[str, Any]]:
+        """Returns summary metadata for each distinct document in the collection."""
+        docs: Dict[str, Dict[str, Any]] = {}
+        for c in self.chunks:
+            if c.document_id not in docs:
+                docs[c.document_id] = {
+                    "document_id": c.document_id,
+                    "document_name": c.document_name,
+                    "chunk_count": 0,
+                    "pages": set(),
+                }
+            docs[c.document_id]["chunk_count"] += 1
+            docs[c.document_id]["pages"].add(c.page_number)
+
+        return [
+            {
+                "document_id": d["document_id"],
+                "document_name": d["document_name"],
+                "chunk_count": d["chunk_count"],
+                "page_count": len(d["pages"]),
+            }
+            for d in docs.values()
+        ]
+
+    def remove_document(self, document_id: str) -> int:
+        """Removes all chunks belonging to document_id and rebuilds FAISS, BM25, and acronym indexes."""
+        keep_indices = [i for i, c in enumerate(self.chunks) if c.document_id != document_id]
+        removed_count = len(self.chunks) - len(keep_indices)
+        if removed_count == 0:
+            return 0
+
+        new_index = faiss.IndexFlatIP(self.dimension)
+        if keep_indices:
+            vectors = np.vstack([self.index.reconstruct(i) for i in keep_indices]).astype(np.float32)
+            new_index.add(vectors)
+
+        self.index = new_index
+        self.chunks = [self.chunks[i] for i in keep_indices]
+        self.bm25 = BM25Index()
+        self.acronym_map = {}
+        if self.chunks:
+            self.bm25.index_documents([c.text for c in self.chunks])
+            for c in self.chunks:
+                self.acronym_map.update(extract_acronym_definitions(c.text))
+
+        logger.info(f"Removed {removed_count} chunks for document_id='{document_id}'. Remaining: {self.index.ntotal}")
+        return removed_count
+
     def add_chunks(self, chunks: List[DocumentChunk], embeddings: np.ndarray) -> None:
         """Adds chunks, populates dense vectors, and builds BM25 and acronym index."""
         if len(chunks) == 0:
@@ -604,7 +656,8 @@ class FAISSVectorStore:
         score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
         mode: str = "hybrid",
         rrf_k: int = 60,
-        rerank: bool = False
+        rerank: bool = False,
+        filter_document_ids: Optional[List[str]] = None
     ) -> List[RetrievalResult]:
         """
         Searches index using the specified retrieval mode:
@@ -614,9 +667,12 @@ class FAISSVectorStore:
           - 'rrf':    Reciprocal Rank Fusion (1 / (rrf_k + rank)) combining Dense and BM25 rankings
         When rerank=True and query_text is provided, fetches up to max(top_k * 4, 20)
         candidates and re-scores them with RerankerManager (CrossEncoder).
+        When filter_document_ids is provided, restricts results to matching document_id values.
         """
         if self.index.ntotal == 0 or len(self.chunks) == 0:
             return []
+
+        allowed_ids = set(filter_document_ids) if filter_document_ids else None
 
         if rerank and query_text and query_text.strip():
             candidate_k = min(max(top_k * 4, 20), self.index.ntotal)
@@ -627,7 +683,8 @@ class FAISSVectorStore:
                 score_threshold=score_threshold,
                 mode=mode,
                 rrf_k=rrf_k,
-                rerank=False
+                rerank=False,
+                filter_document_ids=filter_document_ids
             )
             return RerankerManager.rerank(query_text.strip(), candidates, top_k=top_k)
 
@@ -637,18 +694,22 @@ class FAISSVectorStore:
 
         # Case 1: Pure dense vector search
         if mode == "dense" or not query_text or not query_text.strip():
-            search_k = min(top_k, self.index.ntotal)
+            search_k = self.index.ntotal if allowed_ids is not None else min(top_k, self.index.ntotal)
             scores, indices = self.index.search(query_embedding, search_k)
 
             results: List[RetrievalResult] = []
             for score, idx in zip(scores[0], indices[0]):
-                if idx == -1:
+                if idx == -1 or idx >= len(self.chunks):
                     continue
-                if score >= score_threshold and idx < len(self.chunks):
+                if allowed_ids is not None and self.chunks[idx].document_id not in allowed_ids:
+                    continue
+                if score >= score_threshold:
                     results.append(RetrievalResult(
                         chunk=self.chunks[idx],
                         score=float(score)
                     ))
+                    if len(results) >= top_k:
+                        break
             return results
 
         # Case 2: Pure BM25 lexical search
@@ -661,7 +722,11 @@ class FAISSVectorStore:
                 return []
 
             ranked = sorted(
-                ((idx, raw / max_bm25) for idx, raw in enumerate(bm25_raw) if raw > 0),
+                (
+                    (idx, raw / max_bm25)
+                    for idx, raw in enumerate(bm25_raw)
+                    if raw > 0 and (allowed_ids is None or self.chunks[idx].document_id in allowed_ids)
+                ),
                 key=lambda x: x[1],
                 reverse=True
             )
@@ -673,20 +738,26 @@ class FAISSVectorStore:
 
         # Case 3: Reciprocal Rank Fusion (RRF) of Dense + BM25
         if mode == "rrf":
-            search_k = min(max(top_k * 4, 20), self.index.ntotal)
+            search_k = self.index.ntotal if allowed_ids is not None else min(max(top_k * 4, 20), self.index.ntotal)
             dense_scores, dense_indices = self.index.search(query_embedding, search_k)
             dense_ranks: Dict[int, int] = {}
             rank_pos = 1
             for score, idx in zip(dense_scores[0], dense_indices[0]):
-                if idx != -1 and idx < len(self.chunks) and idx not in dense_ranks:
-                    dense_ranks[idx] = rank_pos
-                    rank_pos += 1
+                if idx == -1 or idx >= len(self.chunks) or idx in dense_ranks:
+                    continue
+                if allowed_ids is not None and self.chunks[idx].document_id not in allowed_ids:
+                    continue
+                dense_ranks[idx] = rank_pos
+                rank_pos += 1
 
             bm25_raw = self.bm25.score(query_text.strip())
             bm25_ranks: Dict[int, int] = {}
             if bm25_raw:
                 sorted_bm25 = sorted(
-                    (i for i, s in enumerate(bm25_raw) if s > 0),
+                    (
+                        i for i, s in enumerate(bm25_raw)
+                        if s > 0 and (allowed_ids is None or self.chunks[i].document_id in allowed_ids)
+                    ),
                     key=lambda i: bm25_raw[i],
                     reverse=True
                 )[:search_k]
@@ -712,7 +783,7 @@ class FAISSVectorStore:
                 for idx, score in rrf_scored[:top_k]
             ]
 
-        # Case 2: High-Precision Hybrid Search (Dense + BM25 + Acronym Resolution)
+        # Case 4: High-Precision Hybrid Search (Dense + BM25 + Acronym Resolution)
         import re
         effective_query = query_text.strip()
         q_tokens = re.findall(r'\b[a-zA-Z0-9_\-\.]+\b', effective_query.lower())
@@ -729,14 +800,15 @@ class FAISSVectorStore:
         if expanded:
             query_embedding = EmbeddingManager.encode_query(effective_query)
 
-        search_k = min(max(top_k * 4, 20), self.index.ntotal)
+        search_k = self.index.ntotal if allowed_ids is not None else min(max(top_k * 4, 20), self.index.ntotal)
 
         # 1. Dense search candidates
         dense_scores, dense_indices = self.index.search(query_embedding, search_k)
         candidate_dense_map: Dict[int, float] = {}
         for score, idx in zip(dense_scores[0], dense_indices[0]):
             if idx != -1 and idx < len(self.chunks):
-                candidate_dense_map[idx] = max(0.0, float(score))
+                if allowed_ids is None or self.chunks[idx].document_id in allowed_ids:
+                    candidate_dense_map[idx] = max(0.0, float(score))
 
         # 2. BM25 scoring across corpus
         bm25_raw = self.bm25.score(effective_query)
@@ -749,7 +821,11 @@ class FAISSVectorStore:
         # 3. Hybrid fusion and scoring
         all_candidate_indices = set(candidate_dense_map.keys())
         if bm25_raw:
-            top_bm25_indices = sorted(range(len(bm25_raw)), key=lambda i: bm25_raw[i], reverse=True)[:search_k]
+            top_bm25_indices = sorted(
+                (i for i in range(len(bm25_raw)) if allowed_ids is None or self.chunks[i].document_id in allowed_ids),
+                key=lambda i: bm25_raw[i],
+                reverse=True
+            )[:search_k]
             all_candidate_indices.update([i for i in top_bm25_indices if bm25_raw[i] > 0])
 
         scored_candidates: List[Tuple[int, float]] = []
@@ -1236,6 +1312,48 @@ def load_vector_store(storage_dir: str = "vector_store") -> FAISSVectorStore:
     return FAISSVectorStore.load(storage_dir=storage_dir)
 
 
+def _sanitize_collection_name(name: str) -> str:
+    """Sanitizes a collection name to safe filesystem characters."""
+    import re
+    cleaned = re.sub(r'[^a-zA-Z0-9_\-]', '_', name.strip())
+    if not cleaned:
+        raise ValueError("Collection name cannot be empty.")
+    return cleaned
+
+
+def save_collection(
+    store: FAISSVectorStore,
+    collection_name: str,
+    base_dir: str = "collections"
+) -> Tuple[str, str]:
+    """Persists a multi-document FAISSVectorStore under collections/<collection_name>."""
+    safe_name = _sanitize_collection_name(collection_name)
+    target_dir = os.path.join(base_dir, safe_name)
+    return store.save(storage_dir=target_dir)
+
+
+def load_collection(
+    collection_name: str,
+    base_dir: str = "collections"
+) -> FAISSVectorStore:
+    """Loads a persisted multi-document collection by name."""
+    safe_name = _sanitize_collection_name(collection_name)
+    target_dir = os.path.join(base_dir, safe_name)
+    return FAISSVectorStore.load(storage_dir=target_dir)
+
+
+def list_collections(base_dir: str = "collections") -> List[str]:
+    """Lists available persisted collection names under base_dir."""
+    if not os.path.isdir(base_dir):
+        return []
+    names = []
+    for entry in sorted(os.listdir(base_dir)):
+        entry_dir = os.path.join(base_dir, entry)
+        if os.path.isdir(entry_dir) and os.path.exists(os.path.join(entry_dir, "faiss_store.index")):
+            names.append(entry)
+    return names
+
+
 def query_pdf(
     question: str,
     vector_store: Optional[FAISSVectorStore] = None,
@@ -1244,12 +1362,13 @@ def query_pdf(
     score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
     llm_client: Optional[LLMClient] = None,
     chat_history: Optional[List[Dict[str, str]]] = None,
-    rerank: bool = False
+    rerank: bool = False,
+    filter_document_ids: Optional[List[str]] = None
 ) -> RAGResponse:
     """
     End-to-end question answering pipeline:
     1. Encodes query
-    2. Retrieves top-k matching chunks (optionally cross-encoder reranked)
+    2. Retrieves top-k matching chunks (optionally cross-encoder reranked & metadata-filtered)
     3. Synthesizes grounded answer using LLM
     4. Returns answer and source citations
     """
@@ -1262,7 +1381,8 @@ def query_pdf(
         query_text=question,
         top_k=top_k,
         score_threshold=score_threshold,
-        rerank=rerank
+        rerank=rerank,
+        filter_document_ids=filter_document_ids
     )
 
     if llm_client is None:

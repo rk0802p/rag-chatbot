@@ -82,74 +82,103 @@ with st.sidebar:
     st.title("⚙️ RAG Settings & PDF")
     st.markdown("Upload a document to extract text, build a local FAISS index, and query with grounded AI.")
 
-    # File uploader
-    uploaded_file = st.file_uploader("Upload a PDF document", type=["pdf"])
+    # File uploader (supports multi-document collections)
+    uploaded_files = st.file_uploader(
+        "Upload PDF document(s)",
+        type=["pdf"],
+        accept_multiple_files=True
+    )
 
-    # Document Ingestion Handler (Runs only when a NEW file is detected)
-    if uploaded_file is not None:
-        file_bytes = uploaded_file.getvalue()
-        file_hash = hashlib.sha256(file_bytes).hexdigest()[:12]
+    # Document Ingestion Handler (incrementally adds new files by SHA-256)
+    if uploaded_files:
+        if st.session_state.vector_store is None:
+            st.session_state.vector_store = FAISSVectorStore(dimension=384)
 
-        if st.session_state.current_file_hash != file_hash:
-            with st.spinner(f"Ingesting '{uploaded_file.name}'..."):
+        store: FAISSVectorStore = st.session_state.vector_store
+        newly_indexed = 0
+        for uf in uploaded_files:
+            file_bytes = uf.getvalue()
+            file_hash = hashlib.sha256(file_bytes).hexdigest()[:12]
+            if store.has_document(file_hash):
+                continue
+
+            with st.spinner(f"Ingesting '{uf.name}'..."):
                 try:
-                    # Ingest directly from memory bytes
                     pages = PDFProcessor.extract_pages(file_bytes)
                     chunks = TextChunker.chunk_pages(
                         pages=pages,
-                        document_name=uploaded_file.name,
+                        document_name=uf.name,
                         document_id=file_hash
                     )
-
                     texts = [c.text for c in chunks]
                     embeddings = EmbeddingManager.encode_texts(texts)
-
-                    store = FAISSVectorStore(dimension=embeddings.shape[1])
+                    if store.index.ntotal == 0 and embeddings.shape[0] > 0:
+                        store = FAISSVectorStore(dimension=embeddings.shape[1])
+                        st.session_state.vector_store = store
                     store.add_chunks(chunks, embeddings)
-
-                    # Update session state
-                    st.session_state.vector_store = store
-                    st.session_state.current_file_hash = file_hash
-                    st.session_state.current_file_name = uploaded_file.name
-                    st.session_state.doc_stats = {
-                        "pages": len(pages),
-                        "chunks": len(chunks),
-                        "chars": sum(len(p["text"]) for p in pages)
-                    }
-                    # Reset chat history for the new document
-                    st.session_state.messages = []
-                    st.success(f"Indexed '{uploaded_file.name}' ({len(pages)} pages, {len(chunks)} chunks)")
-
+                    newly_indexed += 1
                 except PDFExtractionError as pe:
-                    st.error(f"PDF Extraction Failed: {str(pe)}")
-                    st.session_state.vector_store = None
-                    st.session_state.current_file_hash = None
+                    st.error(f"PDF Extraction Failed ({uf.name}): {str(pe)}")
                 except Exception as e:
-                    st.error(f"Processing Error: {str(e)}")
-                    st.session_state.vector_store = None
-                    st.session_state.current_file_hash = None
+                    st.error(f"Processing Error ({uf.name}): {str(e)}")
 
-    elif st.session_state.current_file_hash is not None and uploaded_file is None:
-        # User removed the file
-        st.session_state.vector_store = None
-        st.session_state.current_file_hash = None
-        st.session_state.current_file_name = None
-        st.session_state.doc_stats = {}
-        st.session_state.messages = []
-        st.info("Document cleared.")
+        if newly_indexed > 0:
+            st.session_state.current_file_name = ", ".join(
+                d["document_name"] for d in store.list_documents()
+            )
+            st.session_state.messages = []
+            st.success(f"Added {newly_indexed} document(s) to collection ({store.index.ntotal} vectors).")
 
-    # Document Info Display
-    if st.session_state.vector_store is not None:
-        st.markdown("### 📄 Active Document")
-        stats = st.session_state.doc_stats
+    # Persistent Collection Save / Load
+    st.markdown("### 💾 Persistent Collections")
+    collection_name = st.text_input("Collection Name", value="default", help="Folder name under ./collections")
+    col_save, col_load = st.columns(2)
+    with col_save:
+        if st.button("Save", use_container_width=True, disabled=st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0):
+            try:
+                backend.save_collection(st.session_state.vector_store, collection_name)
+                st.success(f"Saved '{collection_name}'")
+            except Exception as e:
+                st.error(f"Save failed: {e}")
+    with col_load:
+        available_cols = backend.list_collections()
+        if st.button("Load", use_container_width=True, disabled=not available_cols):
+            try:
+                target_col = collection_name if collection_name in available_cols else available_cols[0]
+                loaded = backend.load_collection(target_col)
+                st.session_state.vector_store = loaded
+                st.session_state.current_file_name = ", ".join(
+                    d["document_name"] for d in loaded.list_documents()
+                )
+                st.session_state.messages = []
+                st.success(f"Loaded '{target_col}' ({loaded.index.ntotal} vectors)")
+            except Exception as e:
+                st.error(f"Load failed: {e}")
+
+    # Document Info & Metadata Filter Display
+    selected_doc_ids = None
+    if st.session_state.vector_store is not None and st.session_state.vector_store.index.ntotal > 0:
+        docs_meta = st.session_state.vector_store.list_documents()
+        st.markdown("### 📄 Active Collection")
         st.markdown(
             f"""
-            - **File:** `{st.session_state.current_file_name}`
-            - **Pages:** `{stats.get('pages', 0)}`
-            - **Chunks:** `{stats.get('chunks', 0)}`
-            - **Vectors Indexed:** `{st.session_state.vector_store.index.ntotal}`
+            - **Documents:** `{len(docs_meta)}`
+            - **Chunks / Vectors:** `{st.session_state.vector_store.index.ntotal}`
             """
         )
+        if len(docs_meta) > 1:
+            doc_label_map = {
+                f"{d['document_name']} ({d['chunk_count']} chunks)": d["document_id"]
+                for d in docs_meta
+            }
+            selected_labels = st.multiselect(
+                "Filter by Document(s)",
+                options=list(doc_label_map.keys()),
+                default=list(doc_label_map.keys()),
+                help="Restrict retrieval to specific documents in the collection"
+            )
+            if selected_labels and len(selected_labels) < len(doc_label_map):
+                selected_doc_ids = [doc_label_map[lbl] for lbl in selected_labels]
 
     st.divider()
 
@@ -334,7 +363,8 @@ if user_input:
                     score_threshold=score_threshold,
                     llm_client=llm_client,
                     chat_history=st.session_state.messages,
-                    rerank=enable_rerank
+                    rerank=enable_rerank,
+                    filter_document_ids=selected_doc_ids
                 )
 
                 st.markdown(rag_response.answer)
