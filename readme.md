@@ -83,7 +83,7 @@ flowchart TD
 | **Vector & Lexical Engine** | FAISS + BM25Okapi | `faiss-cpu` (`IndexFlatIP`) + In-Memory BM25 Lexical Index |
 | **LLM Orchestration** | OpenAI SDK | OpenAI, Groq, Ollama, LM Studio compatible |
 | **Web Interface** | Streamlit | `1.43.2` — Multi-turn chat UI with session caching |
-| **Testing & QA** | Pytest | 26 automated unit, integration, and security tests |
+| **Testing & QA** | Pytest | 29 automated unit, integration, and security tests |
 
 ---
 
@@ -153,17 +153,17 @@ Open `http://localhost:8501` to use the containerized application.
 
 ## 🧪 Testing & Empirical Benchmarks
 
-The project is well-tested (26 automated unit & integration tests) and evaluated against a deterministic information retrieval benchmark to provide verifiable, reproducible performance metrics.
+The project is well-tested (29 automated unit & integration tests) and evaluated against a deterministic information retrieval benchmark to provide verifiable, reproducible performance metrics.
 
 ### 1. Automated Test Suite (Pytest)
 
-Run the 26 automated unit and integration tests (validating extraction, chunking, embeddings, indexing, persistence, retrieval, citation verification, prompt injection defense, BM25 scoring, acronym expansion, and mocked LLM generation):
+Run the 29 automated unit and integration tests (validating extraction, chunking, embeddings, indexing, persistence, retrieval, citation verification, prompt injection defense, BM25 scoring, acronym expansion, RRF, cross-encoder reranking, multi-document collections, and mocked LLM generation):
 
 ```bash
 python -m pytest -v
 ```
 
-**Status:** `26 passed in 14.91s` (100% pass rate).
+**Status:** `29 passed in 27.48s` (100% pass rate).
 
 ### 2. Information Retrieval & Groundedness Benchmark
 
@@ -213,7 +213,8 @@ rag-chatbot/
 │
 ├── backend.py                 # Core RAG engine (extraction, chunking, embeddings, FAISS, LLM)
 ├── frontend.py                # Streamlit web UI with session state caching & multi-provider support
-├── evaluate_rag.py            # Deterministic IR & Groundedness benchmark script
+├── evaluate_rag.py            # Deterministic IR, Groundedness & 50-question ablation benchmark
+├── eval_golden_set.py         # Multi-chunk corpus & 50-question golden evaluation set
 ├── benchmark_performance.py   # Reproducible latency & throughput performance profiler
 │
 ├── Dockerfile                 # Production multi-stage container deployment
@@ -225,7 +226,7 @@ rag-chatbot/
 ├── readme.md                  # Project documentation
 │
 ├── tests/
-│   └── test_backend.py        # Comprehensive test suite (26 unit & integration test cases)
+│   └── test_backend.py        # Comprehensive test suite (29 unit & integration test cases)
 │
 └── faiss_db/                  # Legacy archived artifacts (from initial prototype)
     ├── README.md              # Architectural note documenting legacy vs native storage
@@ -237,9 +238,8 @@ rag-chatbot/
 
 ## ⚠️ Known Limitations
 
-1. **Scanned / Image-Only PDFs:** Text extraction relies on programmatic PDF text streams. Scanned image documents without an embedded text layer require an upstream OCR engine (e.g. Tesseract or PaddleOCR).
+1. **Scanned / Image-Only PDFs:** Text extraction relies on programmatic PDF text streams. Scanned image documents without an embedded text layer require an upstream OCR engine (e.g. Tesseract or RapidOCR).
 2. **Tabular Geometry:** Complex multi-column tables are linearized sequentially. Irregular table geometries benefit from structural table extraction libraries.
-3. **Single Document Context:** The active UI manages one active document per session. Multi-document collections can be queried sequentially.
 
 ---
 
