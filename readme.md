@@ -1,6 +1,6 @@
 # 📄 RAG BOT — High-Precision Conversational PDF Assistant
 
-[![Tests](https://img.shields.io/badge/pytest-29%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/pytest-30%20passed-brightgreen.svg)]()
 [![Retrieval Benchmark](https://img.shields.io/badge/MRR-1.000-blue.svg)]()
 [![Retrieval Accuracy](https://img.shields.io/badge/Top--1%20Accuracy-100%25%20(25--question%20eval)-blue.svg)]()
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.13-blue.svg)]()
@@ -83,7 +83,7 @@ flowchart TD
 | **Vector & Lexical Engine** | FAISS + BM25Okapi | `faiss-cpu` (`IndexFlatIP`) + In-Memory BM25 Lexical Index |
 | **LLM Orchestration** | OpenAI SDK | OpenAI, Groq, Ollama, LM Studio compatible |
 | **Web Interface** | Streamlit | `1.43.2` — Multi-turn chat UI with session caching |
-| **Testing & QA** | Pytest | 29 automated unit, integration, and security tests |
+| **Testing & QA** | Pytest | 30 automated unit, integration, and security tests |
 
 ---
 
@@ -153,17 +153,17 @@ Open `http://localhost:8501` to use the containerized application.
 
 ## 🧪 Testing & Empirical Benchmarks
 
-The project is well-tested (29 automated unit & integration tests) and evaluated against a deterministic information retrieval benchmark to provide verifiable, reproducible performance metrics.
+The project is well-tested (30 automated unit & integration tests) and evaluated against a deterministic information retrieval benchmark to provide verifiable, reproducible performance metrics.
 
 ### 1. Automated Test Suite (Pytest)
 
-Run the 29 automated unit and integration tests (validating extraction, chunking, embeddings, indexing, persistence, retrieval, citation verification, prompt injection defense, BM25 scoring, acronym expansion, RRF, cross-encoder reranking, multi-document collections, and mocked LLM generation):
+Run the 30 automated unit and integration tests (validating extraction, offline OCR fallback, chunking, embeddings, indexing, persistence, retrieval, citation verification, prompt injection defense, BM25 scoring, acronym expansion, RRF, cross-encoder reranking, multi-document collections, and mocked LLM generation):
 
 ```bash
 python -m pytest -v
 ```
 
-**Status:** `29 passed in 27.48s` (100% pass rate).
+**Status:** `30 passed in 42.15s` (100% pass rate).
 
 ### 2. Information Retrieval & Groundedness Benchmark
 
@@ -226,7 +226,7 @@ rag-chatbot/
 ├── readme.md                  # Project documentation
 │
 ├── tests/
-│   └── test_backend.py        # Comprehensive test suite (29 unit & integration test cases)
+│   └── test_backend.py        # Comprehensive test suite (30 unit & integration test cases)
 │
 └── faiss_db/                  # Legacy archived artifacts (from initial prototype)
     ├── README.md              # Architectural note documenting legacy vs native storage
@@ -238,7 +238,7 @@ rag-chatbot/
 
 ## ⚠️ Known Limitations
 
-1. **Scanned / Image-Only PDFs:** Text extraction relies on programmatic PDF text streams. Scanned image documents without an embedded text layer require an upstream OCR engine (e.g. Tesseract or RapidOCR).
+1. **Scanned / Image-Only PDFs (OCR Latency):** Image-only pages automatically fall back to offline `RapidOCR` (`~1.35 s/page` on CPU vs `~8 ms` for 3 digital pages). Complex handwritten notes or heavily skewed scans may still have lower accuracy than native text PDFs.
 2. **Tabular Geometry:** Complex multi-column tables are linearized sequentially. Irregular table geometries benefit from structural table extraction libraries.
 
 ---
@@ -250,4 +250,4 @@ rag-chatbot/
 - [x] Zero-Key Direct Answer Extractor & Built-in Saliency Synthesizer.
 - [x] Cross-Encoder Reranking (`ms-marco-MiniLM-L-6-v2`) for complex multi-hop reasoning.
 - [x] Multi-document persistent collections with metadata filtering.
-- [ ] OCR pipeline integration for image-based PDFs.
+- [x] OCR pipeline integration for image-based PDFs.

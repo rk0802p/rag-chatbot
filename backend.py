@@ -111,17 +111,36 @@ class PDFProcessor:
     """Extracts text page-by-page from PDF files using PyMuPDF."""
 
     @staticmethod
-    def extract_pages(pdf_source: Union[str, bytes]) -> List[Dict[str, Any]]:
+    def _ocr_page(page: fitz.Page, ocr_engine: Any, dpi: int = 130) -> str:
+        """Renders a PDF page to a grayscale numpy array and extracts text via RapidOCR."""
+        pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csGRAY)
+        img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.h, pix.w)
+        result, _ = ocr_engine(img_arr, use_cls=False)
+        if not result:
+            return ""
+        return "\n".join(item[1] for item in result if len(item) >= 2 and item[1]).strip()
+
+    @staticmethod
+    def extract_pages(
+        pdf_source: Union[str, bytes],
+        enable_ocr: bool = True,
+        ocr_dpi: int = 130
+    ) -> List[Dict[str, Any]]:
         """
         Extracts text from each page of a PDF document with size and magic-byte validation.
+        Automatically falls back to offline RapidOCR for scanned/image-only pages when
+        enable_ocr=True, releasing the OCR engine after extraction to keep idle RAM at 0 MB.
 
         Args:
             pdf_source: File path (str) or raw file bytes.
+            enable_ocr: Whether to run offline OCR on image-only pages with no text stream.
+            ocr_dpi: Render DPI for grayscale OCR fallback (default 130).
 
         Returns:
             List of dicts with 'page_number' (1-indexed) and 'text'.
         """
         doc = None
+        ocr_engine = None
         try:
             if isinstance(pdf_source, bytes):
                 # Validate size
@@ -157,11 +176,27 @@ class PDFProcessor:
 
             pages: List[Dict[str, Any]] = []
             total_chars = 0
+            ocr_pages = 0
 
             for page_idx in range(len(doc)):
                 page = doc[page_idx]
                 page_text = page.get_text("text") or ""
                 clean_text = page_text.strip()
+
+                if enable_ocr and len(clean_text) < 20 and page.get_images(full=False):
+                    if ocr_engine is None:
+                        try:
+                            from rapidocr_onnxruntime import RapidOCR
+                            ocr_engine = RapidOCR(use_angle_cls=False)
+                        except ImportError:
+                            logger.warning("rapidocr-onnxruntime not installed; skipping OCR fallback.")
+                            ocr_engine = False
+                    if ocr_engine:
+                        ocr_text = PDFProcessor._ocr_page(page, ocr_engine, dpi=ocr_dpi)
+                        if ocr_text:
+                            clean_text = f"{clean_text}\n{ocr_text}".strip() if clean_text else ocr_text
+                            ocr_pages += 1
+
                 pages.append({
                     "page_number": page_idx + 1,
                     "text": clean_text
@@ -173,7 +208,10 @@ class PDFProcessor:
                     "No extractable text found in PDF. The document may be scanned, image-only, or empty."
                 )
 
-            logger.info(f"Successfully extracted {len(pages)} pages ({total_chars} total characters).")
+            if ocr_pages > 0:
+                logger.info(f"Extracted {len(pages)} pages ({total_chars} chars, {ocr_pages} via offline OCR).")
+            else:
+                logger.info(f"Successfully extracted {len(pages)} pages ({total_chars} total characters).")
             return pages
 
         except Exception as e:
@@ -183,6 +221,10 @@ class PDFProcessor:
         finally:
             if doc is not None:
                 doc.close()
+            if ocr_engine and ocr_engine is not False:
+                import gc
+                del ocr_engine
+                gc.collect()
 
 
 # ============================================================================
