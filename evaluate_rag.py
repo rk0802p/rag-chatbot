@@ -468,15 +468,16 @@ def run_ablation_benchmark() -> bool:
     print(f"  Golden Set: {len(questions)} questions (top_k=5, chunk-level anchor match)\n")
 
     modes = [
-        ("bm25", "BM25-only"),
-        ("dense", "Dense-only"),
-        ("rrf", "RRF (k=60)"),
+        ("bm25", "BM25-only", False),
+        ("dense", "Dense-only", False),
+        ("rrf", "RRF (k=60)", False),
+        ("rrf", "RRF + Rerank", True),
     ]
 
     summary: Dict[str, Dict[str, Any]] = {}
     top_k = 5
 
-    for mode_key, mode_label in modes:
+    for mode_key, mode_label, use_rerank in modes:
         hits = 0
         rrs: List[float] = []
         cat_hits: Dict[str, int] = {"exact_term": 0, "semantic": 0, "mixed": 0}
@@ -494,7 +495,8 @@ def run_ablation_benchmark() -> bool:
                 query_text=item["query"],
                 top_k=top_k,
                 score_threshold=0.0,
-                mode=mode_key
+                mode=mode_key,
+                rerank=use_rerank
             )
 
             rank_found = None
@@ -516,7 +518,7 @@ def run_ablation_benchmark() -> bool:
 
         recall_5 = (hits / len(questions)) * 100.0
         mrr = statistics.mean(rrs)
-        summary[mode_key] = {
+        summary[mode_label] = {
             "label": mode_label,
             "recall_5": recall_5,
             "hits": hits,
@@ -529,8 +531,8 @@ def run_ablation_benchmark() -> bool:
 
     print(f"  {'Retriever':<16} | {'Recall@5':<18} | {'MRR':<8} | {'Exact-Term R@5':<14} | {'Semantic R@5':<12}")
     print("  " + "-" * 76)
-    for mode_key, _ in modes:
-        s = summary[mode_key]
+    for _, mode_label, _ in modes:
+        s = summary[mode_label]
         ex_r5 = (s["cat_hits"]["exact_term"] / s["cat_totals"]["exact_term"]) * 100.0
         sem_r5 = (s["cat_hits"]["semantic"] / s["cat_totals"]["semantic"]) * 100.0
         r5_str = f"{s['recall_5']:.1f}% ({s['hits']}/{s['total']})"
@@ -538,7 +540,7 @@ def run_ablation_benchmark() -> bool:
     print("=" * 80 + "\n")
 
     # RRF should match or beat both individual baselines on overall MRR/Recall@5
-    rrf_stats = summary["rrf"]
+    rrf_stats = summary["RRF (k=60)"]
     return rrf_stats["recall_5"] >= 90.0 and rrf_stats["mrr"] >= 0.75
 
 
