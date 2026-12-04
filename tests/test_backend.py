@@ -524,3 +524,51 @@ def test_hybrid_search_acronym_expansion():
     assert results[0].chunk.page_number == 1
     assert "DMPM" in results[0].chunk.text
     assert results[0].score > 0.40
+
+
+def test_similarity_search_modes_bm25_dense_rrf():
+    """Verifies bm25, dense, rrf, and invalid mode handling in FAISSVectorStore."""
+    chunks = [
+        DocumentChunk(
+            text="Error ERR_RAFT_409 indicates a stale Raft term was rejected by quorum.",
+            chunk_id="m_p1_c0",
+            document_id="m1",
+            document_name="manual.pdf",
+            page_number=1,
+            chunk_index=0
+        ),
+        DocumentChunk(
+            text="Leveled compaction merges SSTables and purges expired deletion markers.",
+            chunk_id="m_p2_c0",
+            document_id="m1",
+            document_name="manual.pdf",
+            page_number=2,
+            chunk_index=1
+        ),
+        DocumentChunk(
+            text="High-memory nodes use SKU-NEB-512M with 512GB DDR5 RAM.",
+            chunk_id="m_p3_c0",
+            document_id="m1",
+            document_name="manual.pdf",
+            page_number=3,
+            chunk_index=2
+        ),
+    ]
+    embs = EmbeddingManager.encode_texts([c.text for c in chunks])
+    store = FAISSVectorStore(dimension=384)
+    store.add_chunks(chunks, embs)
+
+    q_text = "What does ERR_RAFT_409 mean?"
+    q_vec = EmbeddingManager.encode_query(q_text)
+
+    bm25_res = store.similarity_search(q_vec, query_text=q_text, top_k=3, score_threshold=0.0, mode="bm25")
+    dense_res = store.similarity_search(q_vec, query_text=q_text, top_k=3, score_threshold=0.0, mode="dense")
+    rrf_res = store.similarity_search(q_vec, query_text=q_text, top_k=3, score_threshold=0.0, mode="rrf")
+
+    assert len(bm25_res) >= 1 and bm25_res[0].chunk.chunk_id == "m_p1_c0"
+    assert len(dense_res) == 3 and dense_res[0].chunk.chunk_id == "m_p1_c0"
+    assert len(rrf_res) == 3 and rrf_res[0].chunk.chunk_id == "m_p1_c0"
+    assert 0.0 < rrf_res[0].score <= 1.0
+
+    with pytest.raises(ValueError, match="Unsupported retrieval mode"):
+        store.similarity_search(q_vec, query_text=q_text, mode="invalid_mode")

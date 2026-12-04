@@ -555,17 +555,26 @@ class FAISSVectorStore:
         query_embedding: np.ndarray,
         query_text: Optional[str] = None,
         top_k: int = DEFAULT_TOP_K,
-        score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD
+        score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
+        mode: str = "hybrid",
+        rrf_k: int = 60
     ) -> List[RetrievalResult]:
         """
-        Searches index using Hybrid Retrieval (Dense FAISS + Sparse BM25 + Acronym Resolution)
-        when query_text is provided, or pure Dense Cosine Similarity when query_text is None.
+        Searches index using the specified retrieval mode:
+          - 'hybrid': Dense FAISS + Sparse BM25 + Acronym Resolution + keyword overlap fusion (default)
+          - 'dense':  Pure Dense Cosine Similarity (FAISS IndexFlatIP)
+          - 'bm25':   Pure Sparse Lexical Search (BM25Okapi)
+          - 'rrf':    Reciprocal Rank Fusion (1 / (rrf_k + rank)) combining Dense and BM25 rankings
         """
         if self.index.ntotal == 0 or len(self.chunks) == 0:
             return []
 
-        # Case 1: Pure dense vector search (backward compatibility)
-        if not query_text or not query_text.strip():
+        valid_modes = {"hybrid", "dense", "bm25", "rrf"}
+        if mode not in valid_modes:
+            raise ValueError(f"Unsupported retrieval mode '{mode}'. Expected one of {sorted(valid_modes)}.")
+
+        # Case 1: Pure dense vector search
+        if mode == "dense" or not query_text or not query_text.strip():
             search_k = min(top_k, self.index.ntotal)
             scores, indices = self.index.search(query_embedding, search_k)
 
@@ -579,6 +588,67 @@ class FAISSVectorStore:
                         score=float(score)
                     ))
             return results
+
+        # Case 2: Pure BM25 lexical search
+        if mode == "bm25":
+            bm25_raw = self.bm25.score(query_text.strip())
+            if not bm25_raw:
+                return []
+            max_bm25 = max(bm25_raw)
+            if max_bm25 <= 0:
+                return []
+
+            ranked = sorted(
+                ((idx, raw / max_bm25) for idx, raw in enumerate(bm25_raw) if raw > 0),
+                key=lambda x: x[1],
+                reverse=True
+            )
+            return [
+                RetrievalResult(chunk=self.chunks[idx], score=round(norm_score, 4))
+                for idx, norm_score in ranked[:top_k]
+                if norm_score >= score_threshold
+            ]
+
+        # Case 3: Reciprocal Rank Fusion (RRF) of Dense + BM25
+        if mode == "rrf":
+            search_k = min(max(top_k * 4, 20), self.index.ntotal)
+            dense_scores, dense_indices = self.index.search(query_embedding, search_k)
+            dense_ranks: Dict[int, int] = {}
+            rank_pos = 1
+            for score, idx in zip(dense_scores[0], dense_indices[0]):
+                if idx != -1 and idx < len(self.chunks) and idx not in dense_ranks:
+                    dense_ranks[idx] = rank_pos
+                    rank_pos += 1
+
+            bm25_raw = self.bm25.score(query_text.strip())
+            bm25_ranks: Dict[int, int] = {}
+            if bm25_raw:
+                sorted_bm25 = sorted(
+                    (i for i, s in enumerate(bm25_raw) if s > 0),
+                    key=lambda i: bm25_raw[i],
+                    reverse=True
+                )[:search_k]
+                for pos, idx in enumerate(sorted_bm25, start=1):
+                    bm25_ranks[idx] = pos
+
+            all_candidates = set(dense_ranks.keys()) | set(bm25_ranks.keys())
+            max_possible_rrf = 2.0 / (rrf_k + 1)
+            rrf_scored: List[Tuple[int, float]] = []
+            for idx in all_candidates:
+                rrf_val = 0.0
+                if idx in dense_ranks:
+                    rrf_val += 1.0 / (rrf_k + dense_ranks[idx])
+                if idx in bm25_ranks:
+                    rrf_val += 1.0 / (rrf_k + bm25_ranks[idx])
+                norm_rrf = rrf_val / max_possible_rrf
+                if norm_rrf >= score_threshold:
+                    rrf_scored.append((idx, norm_rrf))
+
+            rrf_scored.sort(key=lambda x: x[1], reverse=True)
+            return [
+                RetrievalResult(chunk=self.chunks[idx], score=round(score, 4))
+                for idx, score in rrf_scored[:top_k]
+            ]
 
         # Case 2: High-Precision Hybrid Search (Dense + BM25 + Acronym Resolution)
         import re
