@@ -1,6 +1,6 @@
 # 📄 RAG BOT — High-Precision Conversational PDF Assistant
 
-[![Tests](https://img.shields.io/badge/pytest-28%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/pytest-29%20passed-brightgreen.svg)]()
 [![Retrieval Benchmark](https://img.shields.io/badge/MRR-1.000-blue.svg)]()
 [![Retrieval Accuracy](https://img.shields.io/badge/Top--1%20Accuracy-100%25%20(25--question%20eval)-blue.svg)]()
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.13-blue.svg)]()
@@ -249,5 +249,5 @@ rag-chatbot/
 - [x] Automated Acronym Resolution & Contextual Query Expansion.
 - [x] Zero-Key Direct Answer Extractor & Built-in Saliency Synthesizer.
 - [x] Cross-Encoder Reranking (`ms-marco-MiniLM-L-6-v2`) for complex multi-hop reasoning.
-- [ ] Multi-document persistent collections with metadata filtering.
+- [x] Multi-document persistent collections with metadata filtering.
 - [ ] OCR pipeline integration for image-based PDFs.

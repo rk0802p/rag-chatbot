@@ -620,3 +620,64 @@ def test_cross_encoder_reranking():
     assert len(reranked) == 2
     assert reranked[0].chunk.chunk_id == "r_p2_c0"
     assert 0.0 < reranked[0].score <= 1.0
+
+
+def test_multi_document_collection_and_metadata_filtering(tmp_path):
+    """Verifies multi-document indexing, metadata filtering, document removal, and collection persistence."""
+    from backend import save_collection, load_collection, list_collections
+
+    chunks = [
+        DocumentChunk(
+            text="Alpha specification uses Multi-Raft consensus with 150ms heartbeats.",
+            chunk_id="docA_p1_c0",
+            document_id="doc_alpha",
+            document_name="alpha.pdf",
+            page_number=1,
+            chunk_index=0
+        ),
+        DocumentChunk(
+            text="Beta specification uses Paxos consensus with 200ms heartbeats.",
+            chunk_id="docB_p1_c0",
+            document_id="doc_beta",
+            document_name="beta.pdf",
+            page_number=1,
+            chunk_index=0
+        ),
+    ]
+    embs = EmbeddingManager.encode_texts([c.text for c in chunks])
+    store = FAISSVectorStore(dimension=384)
+    store.add_chunks(chunks, embs)
+
+    assert store.has_document("doc_alpha") is True
+    assert store.has_document("doc_missing") is False
+    docs = store.list_documents()
+    assert len(docs) == 2
+
+    q_text = "Which consensus protocol and heartbeat interval are used?"
+    q_vec = EmbeddingManager.encode_query(q_text)
+
+    for mode in ("hybrid", "dense", "bm25", "rrf"):
+        res_beta = store.similarity_search(
+            q_vec,
+            query_text=q_text,
+            top_k=5,
+            score_threshold=0.0,
+            mode=mode,
+            filter_document_ids=["doc_beta"]
+        )
+        assert len(res_beta) == 1
+        assert res_beta[0].chunk.document_id == "doc_beta"
+
+    # Save & reload collection
+    base_dir = str(tmp_path / "collections")
+    save_collection(store, "eng-docs", base_dir=base_dir)
+    assert list_collections(base_dir=base_dir) == ["eng-docs"]
+    loaded = load_collection("eng-docs", base_dir=base_dir)
+    assert loaded.index.ntotal == 2
+
+    # Remove document and verify index & BM25 rebuild
+    removed = loaded.remove_document("doc_alpha")
+    assert removed == 1
+    assert loaded.index.ntotal == 1
+    assert not loaded.has_document("doc_alpha")
+    assert loaded.has_document("doc_beta")
