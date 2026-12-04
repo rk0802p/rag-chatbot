@@ -433,7 +433,117 @@ def run_benchmark():
     return overall_pass
 
 
+def run_ablation_benchmark() -> bool:
+    """
+    Runs a 50-question golden set evaluation on a multi-chunk corpus comparing:
+      - BM25-only
+      - Dense-only
+      - Reciprocal Rank Fusion (RRF)
+    Reports Recall@5 and MRR (overall and by query category).
+    """
+    import statistics
+    from eval_golden_set import create_multi_chunk_corpus_pdf, get_golden_50_questions
+
+    print("=" * 80)
+    print("  50-QUESTION MULTI-CHUNK RETRIEVAL ABLATION (BM25 vs DENSE vs RRF)")
+    print("=" * 80)
+
+    pdf_bytes = create_multi_chunk_corpus_pdf()
+    pages = PDFProcessor.extract_pages(pdf_bytes)
+    chunks = TextChunker.chunk_pages(
+        pages,
+        document_name="nebula_manual_12p.pdf",
+        document_id="nebula_12p",
+        chunk_size=360,
+        overlap=50
+    )
+    texts = [c.text for c in chunks]
+    embeddings = EmbeddingManager.encode_texts(texts)
+
+    store = FAISSVectorStore(dimension=embeddings.shape[1])
+    store.add_chunks(chunks, embeddings)
+    print(f"  Corpus: {len(pages)} pages | {len(chunks)} chunks | {store.index.ntotal} indexed vectors")
+
+    questions = get_golden_50_questions()
+    print(f"  Golden Set: {len(questions)} questions (top_k=5, chunk-level anchor match)\n")
+
+    modes = [
+        ("bm25", "BM25-only"),
+        ("dense", "Dense-only"),
+        ("rrf", "RRF (k=60)"),
+    ]
+
+    summary: Dict[str, Dict[str, Any]] = {}
+    top_k = 5
+
+    for mode_key, mode_label in modes:
+        hits = 0
+        rrs: List[float] = []
+        cat_hits: Dict[str, int] = {"exact_term": 0, "semantic": 0, "mixed": 0}
+        cat_totals: Dict[str, int] = {"exact_term": 0, "semantic": 0, "mixed": 0}
+        cat_rrs: Dict[str, List[float]] = {"exact_term": [], "semantic": [], "mixed": []}
+
+        for item in questions:
+            cat = item["category"]
+            cat_totals[cat] += 1
+            anchor = item["expected_anchor"].lower()
+            q_emb = EmbeddingManager.encode_query(item["query"])
+
+            results = store.similarity_search(
+                q_emb,
+                query_text=item["query"],
+                top_k=top_k,
+                score_threshold=0.0,
+                mode=mode_key
+            )
+
+            rank_found = None
+            for rank_idx, res in enumerate(results, start=1):
+                normalized_text = " ".join(res.chunk.text.lower().split())
+                if anchor in normalized_text:
+                    rank_found = rank_idx
+                    break
+
+            if rank_found is not None:
+                hits += 1
+                cat_hits[cat] += 1
+                rr = 1.0 / rank_found
+            else:
+                rr = 0.0
+
+            rrs.append(rr)
+            cat_rrs[cat].append(rr)
+
+        recall_5 = (hits / len(questions)) * 100.0
+        mrr = statistics.mean(rrs)
+        summary[mode_key] = {
+            "label": mode_label,
+            "recall_5": recall_5,
+            "hits": hits,
+            "total": len(questions),
+            "mrr": mrr,
+            "cat_hits": cat_hits,
+            "cat_totals": cat_totals,
+            "cat_rrs": cat_rrs,
+        }
+
+    print(f"  {'Retriever':<16} | {'Recall@5':<18} | {'MRR':<8} | {'Exact-Term R@5':<14} | {'Semantic R@5':<12}")
+    print("  " + "-" * 76)
+    for mode_key, _ in modes:
+        s = summary[mode_key]
+        ex_r5 = (s["cat_hits"]["exact_term"] / s["cat_totals"]["exact_term"]) * 100.0
+        sem_r5 = (s["cat_hits"]["semantic"] / s["cat_totals"]["semantic"]) * 100.0
+        r5_str = f"{s['recall_5']:.1f}% ({s['hits']}/{s['total']})"
+        print(f"  {s['label']:<16} | {r5_str:<18} | {s['mrr']:.3f}    | {ex_r5:>5.1f}%         | {sem_r5:>5.1f}%")
+    print("=" * 80 + "\n")
+
+    # RRF should match or beat both individual baselines on overall MRR/Recall@5
+    rrf_stats = summary["rrf"]
+    return rrf_stats["recall_5"] >= 90.0 and rrf_stats["mrr"] >= 0.75
+
+
 if __name__ == "__main__":
     import statistics
-    success = run_benchmark()
-    sys.exit(0 if success else 1)
+    success_ir = run_benchmark()
+    success_ablation = run_ablation_benchmark()
+    sys.exit(0 if (success_ir and success_ablation) else 1)

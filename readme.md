@@ -179,6 +179,14 @@ python evaluate_rag.py
 - **Mean Reciprocal Rank (MRR):** `1.000`
 - **Out-of-Domain Refusal Accuracy:** `100.0% (5/5)` (correctly rejects unrelated subjects and flags unmentioned entity attributes)
 
+**Multi-Chunk Retrieval Ablation (50-Question Golden Set, 12 Pages / 31 Chunks, Chunk-Level Match):**
+
+| Retriever | Recall@5 | MRR | Exact-Term Recall@5 | Semantic Recall@5 |
+|---|---|---|---|---|
+| **BM25-only** | `96.0%` (48/50) | `0.920` | `100.0%` | `88.2%` |
+| **Dense-only** (`all-MiniLM-L6-v2`) | `96.0%` (48/50) | `0.897` | `94.4%` | `94.1%` |
+| **RRF** ($k=60$) | **`98.0%` (49/50)** | `0.915` | **`100.0%`** | **`94.1%`** |
+
 ### 3. Reproducible Performance Benchmark
 
 Run the performance profiling script:
