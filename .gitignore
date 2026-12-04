@@ -17,6 +17,7 @@ ENV/
 
 # Dynamic vector stores and local indexes
 vector_store/
+collections/
 *.index
 *.meta.json
 faiss_index.pkl
