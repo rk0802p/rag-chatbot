@@ -156,3 +156,10 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Populated `eval/human_labels.csv` (`20` `llm` rows, matching `judge_*` on `18/20` with strict human disagreements on `TEST-015` and `TEST-038`).
 - Ran `python -m eval.eval_generation --mode score-labels`: `faithful` `90.0%` agreement (`kappa = 0.0`, undefined due to zero-variance `20/20 True` judge column), `correct` `95.0%` (`kappa = 0.8936`), `citations_ok` `100.0%` (`kappa = 1.0`).
 - Recorded human-judge agreement and the `3` gate vs `13` faithful-abstention breakdown in `eval/RESULTS.md`.
+
+### Phase 5: Product Polish & Phase 4 Hardening
+- Normalized Unicode lenticular citation brackets (e.g., `【Page 47】` with `\u202f` / `\u00a0`) in `backend.normalize_citation_brackets` / `verify_citations` and `ui_helpers.format_citation_chips`.
+- Added `backend.sanitize_document_context` to escape `<document_context>` / `<system>` delimiter tags inside untrusted PDF chunk text before wrapping in `<document_context>...</document_context>` (hardening against `INJ-05` `xml_breakout`).
+- Replaced retired `meta/llama-3.3-70b-instruct` default for `nvidia` in `settings.py` and `.env.example` with active `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`.
+- Bundled redistributable sample PDFs in `samples/` (`ragas_paper.pdf`, `nist_csf2_excerpt.pdf`), added `.streamlit/config.toml`, embedding warmup spinner, one-click `"Try a sample PDF"`, per-document PDF byte storage + PyMuPDF `render_pdf_page_preview` (snippet highlight with plain fallback), compact citation chips, metadata badges (`mode`, `model_used`, `rewritten_query`, `abstention_reason`), and LLM token streaming (`on_token`).
+- Added `tests/test_phase5_ui.py` (including Streamlit `AppTest` smoke tests); verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 33.02s`).
