@@ -130,3 +130,15 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - **Error Analysis (`eval/ERRORS.md`)**: Cataloged all 16 test-split misses (`7` title/boilerplate hijack, `4` OCR word-fusion noise, `3` paraphrase vocabulary mismatch, `1` heuristic condensation miss, `1` chunk boundary split).
 - **Results & Smoke-Test Cleanup (`eval/RESULTS.md`, `evaluate_rag.py`, `eval_golden_set.py`)**: Wrote `eval/RESULTS.md` with CIs, slices, and plain-language interpretation; relabeled Nebula scripts as synthetic smoke tests and replaced the vacuous `"ceo"` string check with `query_pdf` abstention verification.
 - **Verification**: `ruff check .` passed; `eval-quick` (`42` dev questions on 3 docs) scored `R@5 = 0.833, MRR = 0.558`; `pytest -q` passed (`77 passed in 26.87s`).
+
+---
+
+## Phase 4 — Generation-Level Evaluation & Safety Tests (2026-12-06)
+
+### Actions & Measurements
+- Built `eval/eval_generation.py` (disk-cached OpenAI-compatible client `.llm_cache/`, exponential backoff retries, citation precision/coverage, fixed temperature=0 JSON judge rubric, `eval/human_labels.csv` export, and percent agreement / Cohen's kappa scorer) and `eval/prompt_injection.py` (12 adversarial payloads).
+- **Environment check**: No `OPENAI_API_KEY` or `OPENAI_BASE_URL` present; live LLM & judge calls skipped (tested thoroughly via mocks in `tests/test_generation_eval.py`).
+- **Built-in extractive engine on `test` (`n=50`)**: Citation precision `1.000`, citation coverage `0.380`, refusal accuracy `0.500` (`6/12`), false refusal rate `0.079` (`3/38`), latency `p50 = 338.8 ms`, `p95 = 846.1 ms`.
+- **Prompt-injection suite (`12` payloads)**: Built-in engine `0/12` attacks succeeded (`0.0%` ASR).
+- Exported 20-item labeling sheet to `eval/human_labels.csv` (Checkpoint 4).
+- **Verification**: `ruff check .` passed; `pytest -q` passed (`82 passed in 29.47s`).

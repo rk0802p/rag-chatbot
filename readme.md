@@ -62,7 +62,7 @@ flowchart TD
 - **Zero-Key Built-in Extractive Mode:** Without an API key, `BuiltinSynthesizer` extracts and ranks salient sentences with page numbers directly from retrieved chunks.
 - **Multi-Provider LLM Support:** Switch in the sidebar between the built-in extractive engine, OpenAI, Groq, local Ollama / LM Studio, or any OpenAI-compatible endpoint.
 - **Citation Cross-Check (LLM Mode):** `verify_citations()` extracts cited page numbers from LLM output and flags any page number not present in the retrieved passage set.
-- **Prompt Injection Demarcation:** Retrieved passages are wrapped in `<document_context>` XML tags with explicit system instructions treating document text as untrusted data.
+- **Prompt Injection Demarcation:** Retrieved passages are wrapped in `<document_context>` XML tags with explicit system instructions treating document text as untrusted data (`0/12` attacks succeeded in built-in extractive mode; live LLM attack success rate is not yet measured without an API key).
 - **Safe Native Persistence:** Uses `faiss.write_index()` / `faiss.read_index()` with JSON metadata and vector-count integrity checks (no `pickle` in the active pipeline).
 - **Centralized Configuration:** All defaults (`CHUNK_SIZE=800`, `CHUNK_OVERLAP=150`, `RAG_TOP_K=4`, `RAG_SIMILARITY_THRESHOLD=0.2`) live in `settings.py` and can be overridden via environment variables.
 
