@@ -190,3 +190,8 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Created `docs/ARCHITECTURE.md` (module boundaries, native FAISS + JSON persistence, path-traversal isolation, `sanitize_document_context()`, `normalize_citation_brackets()`, `0.65` answerability gate, and latency/quality trade-offs).
 - Created `docs/RESUME_BULLETS.md` (1-line, 2-line, and project summary bullets + 5 technical interview Q&As grounded strictly in `eval/RESULTS.md` and `eval/ERRORS.md`).
 - Verified all `43` relative Markdown links across `9` Markdown files resolve, confirmed `make_chart.py`/`capture_demo.py` are absent from the working tree, confirmed `.env` and `eval/corpus/*.pdf` remain gitignored/untracked, and passed `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 40.22s`).
+
+### Phase 10: Final Audit & Handoff
+- Fixed `docs/ARCHITECTURE.md`: aligned chunking sweep alternatives to `400 / 75` or `800 / 150` (matching `eval/PROTOCOL.md` & `eval/tuning_log.csv`) and corrected persisted metadata filename to `faiss_store_meta.json` (`{base_name}_meta.json`, matching `backend.py`).
+- Audited `git status` and `git ls-files`: `.env`, `.llm_cache/`, `.venv/`, and `eval/corpus/*.pdf` are untracked/gitignored; zero secret-prefix hits (`gsk_`, `AIza`, `nvapi-`, `sk-or-`, `sk-`) in tracked files; legacy untracked `.github/workflows/keep-alive.yml` and `.github/scripts/` remain outside the commit scope.
+- Final verification: `ruff check .` (`All checks passed!`), `pytest -q --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-report=term-missing --cov-fail-under=80` (`90 passed in 59.13s`, `88.61%` total coverage), `evaluate_rag.py` (`PASSED`), and `eval_golden_set.py` (`98.0%` RRF Recall@5).

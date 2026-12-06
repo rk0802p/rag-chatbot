@@ -15,7 +15,7 @@
 ## 2. Persistence & Security Design
 
 1. **Native Vector Persistence (No `pickle`)**:
-   - `FAISSVectorStore.save()` / `load()` persist `faiss_store.index` via native `faiss.write_index()` / `faiss.read_index()` and chunk metadata via `metadata.json` (`chunks` + `chunk_size` / `chunk_overlap`), eliminating arbitrary-code-execution risks from `pickle` deserialization.
+   - `FAISSVectorStore.save()` / `load()` persist `faiss_store.index` via native `faiss.write_index()` / `faiss.read_index()` and chunk metadata via `faiss_store_meta.json` (`{base_name}_meta.json`, storing `chunks`, `chunk_size`, and `chunk_overlap`), eliminating arbitrary-code-execution risks from `pickle` deserialization.
 2. **Path-Traversal Isolation**:
    - `_resolve_safe_subdir(base_dir, name)` canonicalizes paths and verifies containment under `base_dir`, isolating each browser session's saved collections in `collections/<session_id>/`.
 3. **Prompt-Injection & Context-Breakout Hardening**:
@@ -35,6 +35,6 @@
 | Decision | Chosen Default | Alternative Considered | Rationale & Measured Evidence |
 |---|---|---|---|
 | **First-stage retrieval** | `hybrid` (`0.45` dense + `0.40` BM25 + `0.15` overlap), `rerank=false` | `hybrid+rerank` (`ms-marco-MiniLM-L-6-v2`) or pure `dense` | On held-out test (`n=38`), `hybrid` beats `dense` by `+0.132` Recall@5 (`0.605` vs `0.474`, `p = 0.0036`) at `26.6 ms` p50. `hybrid+rerank` improves MRR by `+0.056` (`p = 0.0260`) but costs `2,565.5 ms` p50 (~100× slower on CPU), so reranking is exposed as an opt-in sidebar toggle. |
-| **Chunking** | `1200` chars / `225` overlap | `800` / `150` or `1600` / `300` | Tuned on `dev` (`eval/tuning_log.csv`); `1200/225` improved multi-chunk and table-lookup recall (`1.000` R@5 on `table_number_lookup`) while keeping passages focused for `top_k=4` synthesis. |
+| **Chunking** | `1200` chars / `225` overlap | `400` / `75` or `800` / `150` | Tuned on `dev` (`eval/tuning_log.csv`); `1200/225` improved multi-chunk and table-lookup recall (`1.000` R@5 on `table_number_lookup`) while keeping passages focused for `top_k=4` synthesis. |
 | **Zero-key fallback vs. LLM** | `BuiltinSynthesizer` default + multi-provider `LLMClient` | Mandatory OpenAI key | Allows instant local/CI/Docker execution without API secrets (`0.0%` prompt-injection ASR, `402.7 ms` p50), while cloud LLMs (`groq` `openai/gpt-oss-20b`) raise judge correctness from `0.340` to `0.680` and faithfulness from `0.540` to `1.000`. |
 | **OCR fallback** | `RapidOCR` at `130` DPI | Higher DPI (`200+`) or heavy vision models | Keeps CPU ingestion lightweight and offline, at the cost of `0.200` R@5 on `scanned_ocr_test` due to word-fusion artifacts (documented in [`eval/ERRORS.md`](../eval/ERRORS.md)). |
