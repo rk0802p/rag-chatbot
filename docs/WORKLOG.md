@@ -67,3 +67,26 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 ### Verification
 - `.venv\Scripts\ruff.exe check .`: `All checks passed!` (0 errors).
 - `.venv\Scripts\python.exe -m pytest -v`: `30 passed, 1 warning in 23.57s`.
+
+---
+
+## Phase 2 — Bug Fixes with Regression & Property Tests (2026-12-06)
+
+### Fixes Implemented
+1. **`verify_citations` (`backend.py`)**: Replaced single-digit regex with explicit marker-aware parser (`_parse_page_spec` + `verify_citations`) supporting `[Page 2]`, `[Page 2, 3]`, `[Pages 1-3]`, `[Page 2, Page 3]`, `[doc.pdf, Page 2]`, `(Page 2)`, `[p. 2]`, `[pp. 2-4]`, en-dashes, and prose `"Pages 2 and 4"`, while ignoring `[2024]`, `[1]`, and oversized adversarial ranges (`>200` pages). Verified with 27 parametrized cases in `tests/test_regressions.py`.
+2. **Built-in Extractive Mode (`backend.py`, `frontend.py`)**: `BuiltinSynthesizer` now sets `citation_validation["status"] = "not_applicable_extractive"` and `is_valid = None` (and `is_grounded = False` when no chunks match). Removed `"Verified"` wording from citation expanders in `frontend.py`.
+3. **Conversational Retrieval / Query Condensation (`backend.py`, `frontend.py`)**: Added `condense_query` (LLM temperature=0 rewrite with exception fallback when configured; conservative pronoun/short-query heuristic in built-in mode), stored `rewritten_query` on `RAGResponse`, and displayed it in `frontend.py` when it differs from the user input.
+4. **Frontend History & `doc_stats` (`ui_helpers.py`, `frontend.py`)**: Extracted pure helpers `build_llm_history`, `compute_doc_stats`, `format_citation_html`, and `get_session_collections_dir`. Fixed duplicate current-question injection into `chat_history` and populated `doc_stats` on upload/load.
+5. **HTML/XSS Escaping (`ui_helpers.py`, `frontend.py`)**: Escaped all document-derived text (`chunk_id`, `text`) via `html.escape(..., quote=True)`.
+6. **Per-Session & Path-Traversal Safe Collections (`backend.py`, `ui_helpers.py`, `frontend.py`)**: Isolated collections per `st.session_state.session_id` and rejected `..`, `.`, `/`, and `\` in `_sanitize_collection_name` + `_resolve_safe_subdir`.
+7. **Acronym Extractor (`backend.py`)**: Added `_acronym_initials_match` and restricted whitespace to `[ \t]+` so `"Call Us Today (ASAP)"` and `\nNote` bleeds are rejected while `DMPM`, `DBSCAN`, and `PCA` match. Updated `hybrid` search to expand all matching acronyms in a query.
+8. **BM25 Tokenization (`backend.py`)**: Stopped stripping trailing `s` from words like `status` and `analysis`; kept comma/dot-separated numbers (`1,200,000`, `1.3`) and codes (`ERR_WAL_304`) as single tokens.
+9. **Derived Embedding Dimension (`backend.py`, `frontend.py`)**: Added `EmbeddingManager.get_dimension()` using `get_embedding_dimension()` and removed hardcoded `384` in `encode_texts([])` and `frontend.py`.
+10. **Chunker Length Bound (`backend.py`)**: Fixed `TextChunker._split_recursive` so overlap + next part never exceeds `chunk_size`, verified with Hypothesis property-based tests (`tests/test_regressions.py`).
+11. **PyMuPDF Migration**: Replaced deprecated `import fitz` with `import pymupdf` across `backend.py`, `evaluate_rag.py`, `eval_golden_set.py`, `benchmark_performance.py`, and `tests/test_backend.py` (0 warnings).
+
+### Verification & Coverage
+- `.venv\Scripts\ruff.exe check .`: `All checks passed!`
+- `.venv\Scripts\python.exe -m pytest -v --cov=backend --cov=settings --cov=ui_helpers --cov-report=term-missing`: **`71 passed in 44.83s`** (0 warnings).
+- **Coverage**: `backend.py` 90% (787 stmts, 76 miss), `settings.py` 100% (23 stmts), `ui_helpers.py` 96% (27 stmts, 1 miss), Total 91%.
+- **Uncovered risky areas**: `frontend.py` Streamlit rendering (will add `AppTest` smoke tests in Phase 5); live OpenAI API error branches and `condense_query` exception fallback; `rapidocr-onnxruntime` ImportError fallback; `BuiltinSynthesizer` sparse-sentence fallback.

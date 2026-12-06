@@ -6,10 +6,17 @@ complete with session state caching, grounded LLM responses, and verifiable cita
 """
 
 import hashlib
+import uuid
 import streamlit as st
 
 import backend
 from settings import SETTINGS
+from ui_helpers import (
+    build_llm_history,
+    compute_doc_stats,
+    format_citation_html,
+    get_session_collections_dir,
+)
 from backend import (
     PDFProcessor,
     TextChunker,
@@ -67,7 +74,12 @@ if "current_file_name" not in st.session_state:
     st.session_state.current_file_name = None
 
 if "doc_stats" not in st.session_state:
-    st.session_state.doc_stats = {}
+    st.session_state.doc_stats = {"chunks": 0, "documents": 0}
+
+if "session_id" not in st.session_state:
+    st.session_state.session_id = uuid.uuid4().hex[:12]
+
+session_collections_dir = get_session_collections_dir(st.session_state.session_id)
 
 
 # ============================================================================
@@ -87,8 +99,9 @@ with st.sidebar:
 
     # Document Ingestion Handler (incrementally adds new files by SHA-256)
     if uploaded_files:
+        was_empty = st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0
         if st.session_state.vector_store is None:
-            st.session_state.vector_store = FAISSVectorStore(dimension=384)
+            st.session_state.vector_store = FAISSVectorStore(dimension=EmbeddingManager.get_dimension())
 
         store: FAISSVectorStore = st.session_state.vector_store
         newly_indexed = 0
@@ -122,30 +135,33 @@ with st.sidebar:
             st.session_state.current_file_name = ", ".join(
                 d["document_name"] for d in store.list_documents()
             )
-            st.session_state.messages = []
+            st.session_state.doc_stats = compute_doc_stats(store)
+            if was_empty:
+                st.session_state.messages = []
             st.success(f"Added {newly_indexed} document(s) to collection ({store.index.ntotal} vectors).")
 
-    # Persistent Collection Save / Load
+    # Persistent Collection Save / Load (isolated per session)
     st.markdown("### 💾 Persistent Collections")
-    collection_name = st.text_input("Collection Name", value="default", help="Folder name under ./collections")
+    collection_name = st.text_input("Collection Name", value="default", help="Saved in your session collection folder")
     col_save, col_load = st.columns(2)
     with col_save:
         if st.button("Save", use_container_width=True, disabled=st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0):
             try:
-                backend.save_collection(st.session_state.vector_store, collection_name)
+                backend.save_collection(st.session_state.vector_store, collection_name, base_dir=session_collections_dir)
                 st.success(f"Saved '{collection_name}'")
             except Exception as e:
                 st.error(f"Save failed: {e}")
     with col_load:
-        available_cols = backend.list_collections()
+        available_cols = backend.list_collections(base_dir=session_collections_dir)
         if st.button("Load", use_container_width=True, disabled=not available_cols):
             try:
                 target_col = collection_name if collection_name in available_cols else available_cols[0]
-                loaded = backend.load_collection(target_col)
+                loaded = backend.load_collection(target_col, base_dir=session_collections_dir)
                 st.session_state.vector_store = loaded
                 st.session_state.current_file_name = ", ".join(
                     d["document_name"] for d in loaded.list_documents()
                 )
+                st.session_state.doc_stats = compute_doc_stats(loaded)
                 st.session_state.messages = []
                 st.success(f"Loaded '{target_col}' ({loaded.index.ntotal} vectors)")
             except Exception as e:
@@ -312,20 +328,22 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
 
         # Display expandable source citations for assistant messages
+        if msg.get("rewritten_query"):
+            st.caption(f"🔍 Search query: `{msg['rewritten_query']}`")
         sources = msg.get("sources", [])
         if sources:
-            with st.expander(f"📚 View {len(sources)} Verified Source Citations"):
+            with st.expander(f"📚 View {len(sources)} Source Citations"):
                 for idx, src in enumerate(sources, 1):
                     chunk = src["chunk"]
                     st.markdown(
-                        f"""
-                        <div class="citation-box">
-                            <b>Citation #{idx}</b> — <i>Page {chunk['page_number']}</i> (Relevance: <code>{src['score']:.3f}</code>)<br/>
-                            <small>Chunk ID: <code>{chunk['chunk_id']}</code></small><br/>
-                            <p style="margin-top: 6px;">"{chunk['text']}"</p>
-                        </div>
-                        """,
-                        unsafe_allow_html=True
+                        format_citation_html(
+                            idx=idx,
+                            page_number=chunk["page_number"],
+                            score=src["score"],
+                            chunk_id=chunk["chunk_id"],
+                            text=chunk["text"],
+                        ),
+                        unsafe_allow_html=True,
                     )
 
 # Chat Input & Response Generation
@@ -351,21 +369,30 @@ if user_input:
     with st.chat_message("assistant"):
         with st.spinner("Searching document passages and synthesizing answer..."):
             try:
+                llm_history = build_llm_history(st.session_state.messages, current_question=user_input)
                 rag_response = backend.query_pdf(
                     question=user_input,
                     vector_store=st.session_state.vector_store,
                     top_k=top_k,
                     score_threshold=score_threshold,
                     llm_client=llm_client,
-                    chat_history=st.session_state.messages,
+                    chat_history=llm_history,
                     rerank=enable_rerank,
                     filter_document_ids=selected_doc_ids
                 )
 
+                rewritten_display = (
+                    rag_response.rewritten_query
+                    if rag_response.rewritten_query and rag_response.rewritten_query.strip() != user_input.strip()
+                    else None
+                )
+                if rewritten_display:
+                    st.caption(f"🔍 Search query: `{rewritten_display}`")
+
                 st.markdown(rag_response.answer)
 
                 # Display citation verification banner if hallucinated citations detected
-                if rag_response.citation_validation and not rag_response.citation_validation.get("is_valid", True):
+                if rag_response.citation_validation and rag_response.citation_validation.get("is_valid") is False:
                     hallucinated = rag_response.citation_validation.get("hallucinated_citations", [])
                     st.warning(
                         f"⚠️ **Citation Alert:** The assistant referenced Page(s) {hallucinated}, "
@@ -383,25 +410,26 @@ if user_input:
 
                 # Render sources
                 if serialized_sources:
-                    with st.expander(f"📚 View {len(serialized_sources)} Verified Source Citations"):
+                    with st.expander(f"📚 View {len(serialized_sources)} Source Citations"):
                         for idx, src in enumerate(serialized_sources, 1):
                             chunk = src["chunk"]
                             st.markdown(
-                                f"""
-                                <div class="citation-box">
-                                    <b>Citation #{idx}</b> — <i>Page {chunk['page_number']}</i> (Relevance: <code>{src['score']:.3f}</code>)<br/>
-                                    <small>Chunk ID: <code>{chunk['chunk_id']}</code></small><br/>
-                                    <p style="margin-top: 6px;">"{chunk['text']}"</p>
-                                </div>
-                                """,
-                                unsafe_allow_html=True
+                                format_citation_html(
+                                    idx=idx,
+                                    page_number=chunk["page_number"],
+                                    score=src["score"],
+                                    chunk_id=chunk["chunk_id"],
+                                    text=chunk["text"],
+                                ),
+                                unsafe_allow_html=True,
                             )
 
                 # Append assistant response to history
                 st.session_state.messages.append({
                     "role": "assistant",
                     "content": rag_response.answer,
-                    "sources": serialized_sources
+                    "sources": serialized_sources,
+                    "rewritten_query": rewritten_display,
                 })
 
             except RAGError as re:

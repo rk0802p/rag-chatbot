@@ -15,7 +15,7 @@ import sys
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-import fitz  # PyMuPDF
+import pymupdf
 from typing import List, Dict, Any
 
 from settings import SETTINGS
@@ -31,7 +31,7 @@ from backend import (
 
 def create_4page_benchmark_doc() -> bytes:
     """Creates a 4-page technical specification document."""
-    doc = fitz.open()
+    doc = pymupdf.open()
 
     # Page 1: Overview and Performance SLA
     p1 = doc.new_page()

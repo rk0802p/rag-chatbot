@@ -10,7 +10,7 @@ import os
 import json
 import pytest
 import numpy as np
-import fitz  # PyMuPDF
+import pymupdf
 from unittest.mock import MagicMock, patch
 
 from backend import (
@@ -35,7 +35,7 @@ from backend import (
 @pytest.fixture
 def sample_pdf_bytes():
     """Generates a valid 2-page PDF in-memory using PyMuPDF."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     page1 = doc.new_page()
     page1.insert_text(
         (50, 72),
@@ -58,7 +58,7 @@ def sample_pdf_bytes():
 @pytest.fixture
 def empty_pdf_bytes():
     """Generates an empty 1-page PDF without text."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     doc.new_page()  # Page with no text
     pdf_bytes = doc.write()
     doc.close()
@@ -683,13 +683,13 @@ def test_multi_document_collection_and_metadata_filtering(tmp_path):
 def test_extract_pages_scanned_image_pdf_ocr():
     """Verifies automatic offline RapidOCR fallback on an image-only PDF with zero text stream."""
     # Render text to a raster PNG, then embed only that image into a new PDF (no text layer)
-    src_doc = fitz.open()
+    src_doc = pymupdf.open()
     src_page = src_doc.new_page()
     src_page.insert_text((50, 80), "Project Nebula achieves 1,200,000 QPS with Multi-Raft.", fontsize=14)
     png_bytes = src_page.get_pixmap(dpi=150).tobytes("png")
     src_doc.close()
 
-    img_doc = fitz.open()
+    img_doc = pymupdf.open()
     img_page = img_doc.new_page()
     img_page.insert_image(img_page.rect, stream=png_bytes)
     scanned_pdf_bytes = img_doc.write()

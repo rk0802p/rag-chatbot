@@ -9,7 +9,7 @@ import os
 import time
 import platform
 import statistics
-import fitz  # PyMuPDF
+import pymupdf
 import numpy as np
 
 from backend import (
@@ -32,7 +32,7 @@ def get_hardware_info():
 
 def generate_benchmark_pdf(num_pages: int) -> bytes:
     """Generates a synthetic PDF with standard technical paragraphs per page."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     for p in range(num_pages):
         page = doc.new_page()
         page.insert_text(
