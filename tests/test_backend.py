@@ -8,7 +8,6 @@ grounded prompt construction, and mocked LLM answer generation.
 
 import os
 import json
-import tempfile
 import pytest
 import numpy as np
 import fitz  # PyMuPDF
@@ -24,9 +23,7 @@ from backend import (
     RetrievalResult,
     PDFExtractionError,
     IndexPersistenceError,
-    LLMGenerationError,
     create_vector_store,
-    load_vector_store,
     query_pdf
 )
 
@@ -423,7 +420,7 @@ def test_llm_client_local_base_url_no_key():
 
     # Client initialization uses fallback dummy key
     with patch("openai.OpenAI") as mock_openai_cls:
-        c = client._get_client()
+        client._get_client()
         mock_openai_cls.assert_called_once_with(api_key="local-no-key", base_url="http://localhost:11434/v1")
 
 

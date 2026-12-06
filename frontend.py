@@ -5,12 +5,11 @@ Provides a robust, multi-turn conversational UI for chatting with PDF documents,
 complete with session state caching, grounded LLM responses, and verifiable citations.
 """
 
-import os
 import hashlib
 import streamlit as st
-from dotenv import load_dotenv
 
 import backend
+from settings import SETTINGS
 from backend import (
     PDFProcessor,
     TextChunker,
@@ -20,9 +19,6 @@ from backend import (
     PDFExtractionError,
     RAGError
 )
-
-# Load environment variables
-load_dotenv()
 
 # Page configuration
 st.set_page_config(
@@ -184,12 +180,12 @@ with st.sidebar:
 
     # Retrieval Tuning Parameters
     st.markdown("### 🔍 Retrieval Parameters")
-    top_k = st.slider("Top-K Passages", min_value=1, max_value=8, value=4, help="Number of context passages retrieved")
+    top_k = st.slider("Top-K Passages", min_value=1, max_value=8, value=SETTINGS.top_k, help="Number of context passages retrieved")
     score_threshold = st.slider(
         "Min Similarity Threshold",
         min_value=0.0,
         max_value=1.0,
-        value=0.15,
+        value=SETTINGS.similarity_threshold,
         step=0.05,
         help="Cosine similarity score cutoff (-1.0 to 1.0)"
     )
@@ -217,9 +213,8 @@ with st.sidebar:
         help="Choose between the built-in free document engine, Groq, OpenAI, or local models"
     )
 
-    env_api_key = os.getenv("OPENAI_API_KEY", "")
-    env_base_url = os.getenv("OPENAI_BASE_URL", "")
-    env_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    env_api_key = SETTINGS.openai_api_key or ""
+    env_base_url = SETTINGS.openai_base_url or ""
 
     active_base_url = None
     active_api_key = None

@@ -7,7 +7,6 @@ and grounded LLM answer synthesis with page citations.
 """
 
 import os
-import sys
 import json
 import hashlib
 import logging
@@ -18,24 +17,21 @@ import fitz  # PyMuPDF
 import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer, CrossEncoder
-from dotenv import load_dotenv
-
-# Load environment variables
-load_dotenv()
+from settings import SETTINGS
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-# Constants and Defaults
-DEFAULT_EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-DEFAULT_RERANKER_MODEL = os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
-DEFAULT_LLM_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-DEFAULT_CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "800"))
-DEFAULT_CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
-DEFAULT_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
-DEFAULT_SIMILARITY_THRESHOLD = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.2"))
-MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
+# Constants and Defaults (sourced from settings.py)
+DEFAULT_EMBEDDING_MODEL = SETTINGS.embedding_model
+DEFAULT_RERANKER_MODEL = SETTINGS.reranker_model
+DEFAULT_LLM_MODEL = SETTINGS.llm_model
+DEFAULT_CHUNK_SIZE = SETTINGS.chunk_size
+DEFAULT_CHUNK_OVERLAP = SETTINGS.chunk_overlap
+DEFAULT_TOP_K = SETTINGS.top_k
+DEFAULT_SIMILARITY_THRESHOLD = SETTINGS.similarity_threshold
+MAX_UPLOAD_SIZE_MB = SETTINGS.max_upload_size_mb
 PDF_MAGIC_BYTES = b"%PDF-"
 
 
@@ -253,7 +249,7 @@ class TextChunker:
 
         # Candidate separators ordered by semantic strength
         separators = ["\n\n", "\n", ". ", "? ", "! ", " ", ""]
-        
+
         return TextChunker._split_recursive(text, chunk_size, overlap, separators)
 
     @staticmethod
@@ -297,7 +293,7 @@ class TextChunker:
                     joined = separator.join(current_chunk).strip()
                     if joined:
                         chunks.append(joined)
-                    
+
                     # Compute overlap from end of current_chunk
                     overlap_parts = []
                     overlap_len = 0
@@ -481,13 +477,13 @@ class BM25Index:
     Provides exact keyword, acronym, equation, and technical term matching.
     """
     ENGLISH_STOPWORDS = {
-        'a', 'an', 'the', 'and', 'or', 'but', 'if', 'because', 'as', 'what', 'which', 
-        'this', 'that', 'these', 'those', 'then', 'just', 'so', 'than', 'such', 'both', 
-        'through', 'about', 'for', 'is', 'of', 'while', 'during', 'to', 'from', 'in', 
-        'out', 'on', 'off', 'over', 'under', 'again', 'further', 'then', 'once', 'here', 
-        'there', 'when', 'where', 'why', 'how', 'all', 'any', 'both', 'each', 'few', 
-        'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own', 
-        'same', 'too', 'very', 'can', 'will', 'should', 'now', 'are', 'was', 'were', 
+        'a', 'an', 'the', 'and', 'or', 'but', 'if', 'because', 'as', 'what', 'which',
+        'this', 'that', 'these', 'those', 'then', 'just', 'so', 'than', 'such', 'both',
+        'through', 'about', 'for', 'is', 'of', 'while', 'during', 'to', 'from', 'in',
+        'out', 'on', 'off', 'over', 'under', 'again', 'further', 'then', 'once', 'here',
+        'there', 'when', 'where', 'why', 'how', 'all', 'any', 'both', 'each', 'few',
+        'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own',
+        'same', 'too', 'very', 'can', 'will', 'should', 'now', 'are', 'was', 'were',
         'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'would', 'could'
     }
 
