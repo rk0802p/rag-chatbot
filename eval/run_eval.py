@@ -498,11 +498,28 @@ def run_test() -> None:
             [m["recall@5"] for m in sys_results[best_label]["per_question"]],
             [m["recall@5"] for m in sys_results["bm25"]["per_question"]],
         ),
-        "hybrid_vs_dense_recall@5": paired_bootstrap_diff(
+        "hybrid+rerank_vs_hybrid_mrr": paired_bootstrap_diff(
+            [m["mrr"] for m in sys_results["hybrid+rerank"]["per_question"]],
+            [m["mrr"] for m in sys_results["hybrid"]["per_question"]],
+        ),
+        "hybrid+rerank_vs_hybrid_recall@5": paired_bootstrap_diff(
+            [m["recall@5"] for m in sys_results["hybrid+rerank"]["per_question"]],
             [m["recall@5"] for m in sys_results["hybrid"]["per_question"]],
-            [m["recall@5"] for m in sys_results["dense"]["per_question"]],
         ),
     }
+
+    # Dedicated slices for unseen-doc (nist_ai_600_1) and OCR (scanned_ocr_test)
+    slices: Dict[str, Dict[str, Any]] = {}
+    for slice_doc in ["nist_ai_600_1", "scanned_ocr_test"]:
+        slices[slice_doc] = {}
+        for label, _, _ in SYSTEMS:
+            rows = [m for m in sys_results[label]["per_question"] if m["doc_id"] == slice_doc]
+            slices[slice_doc][label] = {
+                "count": len(rows),
+                "recall@5": float(np.mean([r["recall@5"] for r in rows])) if rows else 0.0,
+                "mrr": float(np.mean([r["mrr"] for r in rows])) if rows else 0.0,
+                "ndcg@10": float(np.mean([r["ndcg@10"] for r in rows])) if rows else 0.0,
+            }
 
     gate_test = eval_gate_on_scores(
         sys_results[best_label]["top1_scores_answerable"],
@@ -516,6 +533,7 @@ def run_test() -> None:
         "total_chunks": store.index.ntotal,
         "ingest_sec": round(ingest_sec, 3),
         "systems": {k: {kk: vv for kk, vv in v.items() if kk != "per_question"} for k, v in sys_results.items()},
+        "slices": slices,
         "paired_bootstrap": paired_test,
         "answerability_gate_test": gate_test,
     }

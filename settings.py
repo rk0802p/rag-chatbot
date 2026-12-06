@@ -27,6 +27,7 @@ class Settings:
     chunk_overlap: int = 150
     top_k: int = 4
     similarity_threshold: float = 0.2
+    answerability_threshold: float = 0.65
     retrieval_mode: str = "hybrid"
     rrf_k: int = 60
 
@@ -46,6 +47,7 @@ def load_settings() -> Settings:
         chunk_overlap=int(os.getenv("CHUNK_OVERLAP", "150")),
         top_k=int(os.getenv("RAG_TOP_K", "4")),
         similarity_threshold=float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.2")),
+        answerability_threshold=float(os.getenv("RAG_ANSWERABILITY_THRESHOLD", "0.65")),
         retrieval_mode=os.getenv("RAG_RETRIEVAL_MODE", "hybrid"),
         rrf_k=int(os.getenv("RAG_RRF_K", "60")),
         max_upload_size_mb=int(os.getenv("MAX_UPLOAD_SIZE_MB", "25")),

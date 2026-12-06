@@ -163,6 +163,7 @@ def test_query_condensation_with_mocked_llm():
             llm_client=client,
             chat_history=history,
             score_threshold=0.0,
+            answerability_threshold=0.0,
         )
 
     assert resp.rewritten_query == "What is the p99 latency of Project Nebula?"
@@ -207,6 +208,7 @@ def test_query_condensation_builtin_heuristic():
             llm_client=client,
             chat_history=history,
             score_threshold=0.0,
+            answerability_threshold=0.0,
         )
 
     assert resp.rewritten_query is not None
@@ -391,3 +393,58 @@ def test_session_collections_dir_isolation_and_traversal(tmp_path):
     assert os.path.realpath(s1).startswith(os.path.realpath(base))
     with pytest.raises(ValueError):
         get_session_collections_dir("../escape", base_dir=base)
+
+
+# ============================================================================
+# 10. Answerability gate regression tests (refusal vs pass-through)
+# ============================================================================
+
+def test_answerability_gate_refusal_and_passthrough():
+    chunk = DocumentChunk(
+        text="Project Nebula uses Multi-Raft consensus with 150ms heartbeats and achieves 1.2M QPS.",
+        chunk_id="g_p1_c0",
+        document_id="g1",
+        document_name="spec.pdf",
+        page_number=1,
+        chunk_index=0,
+    )
+    embs = EmbeddingManager.encode_texts([chunk.text])
+    store = FAISSVectorStore(dimension=embs.shape[1])
+    store.add_chunks([chunk], embs)
+
+    # 1. Near-miss unanswerable question should abstain in both built-in and LLM modes
+    builtin_client = LLMClient(api_key=None)
+    with patch.dict(os.environ, {}, clear=True):
+        low_resp = query_pdf(
+            question="Who is the chief financial officer of Project Nebula?",
+            vector_store=store,
+            llm_client=builtin_client,
+            answerability_threshold=0.65,
+        )
+    assert low_resp.abstained is True
+    assert low_resp.is_grounded is False
+    assert "does not contain sufficient information" in low_resp.answer.lower()
+
+    mock_openai = MagicMock()
+    llm_client = LLMClient(api_key="sk-mock")
+    with patch.object(llm_client, "_get_client", return_value=mock_openai):
+        low_llm_resp = query_pdf(
+            question="Who is the chief financial officer of Project Nebula?",
+            vector_store=store,
+            llm_client=llm_client,
+            answerability_threshold=0.65,
+        )
+    assert low_llm_resp.abstained is True
+    mock_openai.chat.completions.create.assert_not_called()
+
+    # 2. High-confidence answerable question should pass through
+    with patch.dict(os.environ, {}, clear=True):
+        ok_resp = query_pdf(
+            question="What consensus protocol and heartbeat interval does Project Nebula use?",
+            vector_store=store,
+            llm_client=builtin_client,
+            answerability_threshold=0.65,
+        )
+    assert ok_resp.abstained is False
+    assert ok_resp.is_grounded is True
+    assert "Multi-Raft" in ok_resp.answer

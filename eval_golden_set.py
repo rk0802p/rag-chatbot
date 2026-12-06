@@ -1,6 +1,8 @@
 """
-Multi-chunk technical corpus and 50-question golden evaluation set
-for comparing BM25-only, Dense-only, and Reciprocal Rank Fusion (RRF).
+Synthetic Development Smoke Corpus (Project Nebula, 12 pages / 50 questions).
+
+NOTE: Author-written synthetic smoke test only. For real-corpus evaluation,
+see eval/corpus/MANIFEST.json, eval/questions.jsonl, and eval/run_eval.py.
 """
 
 from typing import List, Dict, Any

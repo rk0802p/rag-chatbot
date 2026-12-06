@@ -32,6 +32,7 @@ DEFAULT_CHUNK_SIZE = SETTINGS.chunk_size
 DEFAULT_CHUNK_OVERLAP = SETTINGS.chunk_overlap
 DEFAULT_TOP_K = SETTINGS.top_k
 DEFAULT_SIMILARITY_THRESHOLD = SETTINGS.similarity_threshold
+DEFAULT_ANSWERABILITY_THRESHOLD = SETTINGS.answerability_threshold
 MAX_UPLOAD_SIZE_MB = SETTINGS.max_upload_size_mb
 PDF_MAGIC_BYTES = b"%PDF-"
 
@@ -99,6 +100,8 @@ class RAGResponse:
     model_used: str = DEFAULT_LLM_MODEL
     citation_validation: Optional[Dict[str, Any]] = None
     rewritten_query: Optional[str] = None
+    abstained: bool = False
+    abstention_reason: Optional[str] = None
 
 
 # ============================================================================
@@ -1561,14 +1564,15 @@ def query_pdf(
     llm_client: Optional[LLMClient] = None,
     chat_history: Optional[List[Dict[str, str]]] = None,
     rerank: bool = False,
-    filter_document_ids: Optional[List[str]] = None
+    filter_document_ids: Optional[List[str]] = None,
+    answerability_threshold: float = DEFAULT_ANSWERABILITY_THRESHOLD,
 ) -> RAGResponse:
     """
     End-to-end question answering pipeline:
-    1. Encodes query
+    1. Condenses follow-up query with chat history
     2. Retrieves top-k matching chunks (optionally cross-encoder reranked & metadata-filtered)
-    3. Synthesizes grounded answer using LLM
-    4. Returns answer and source citations
+    3. Applies calibrated answerability gate (abstains on low-confidence retrieval)
+    4. Synthesizes grounded answer using built-in or configured LLM
     """
     if vector_store is None:
         vector_store = load_vector_store(storage_dir=storage_dir)
@@ -1586,6 +1590,36 @@ def query_pdf(
         rerank=rerank,
         filter_document_ids=filter_document_ids
     )
+
+    top_score = float(retrieved_results[0].score) if retrieved_results else 0.0
+    if not retrieved_results or (answerability_threshold > 0.0 and top_score < answerability_threshold):
+        reason = (
+            "No passages exceeded the similarity threshold."
+            if not retrieved_results
+            else f"Top retrieval score ({top_score:.3f}) is below answerability threshold ({answerability_threshold:.2f})."
+        )
+        is_llm = llm_client.is_configured()
+        return RAGResponse(
+            answer=(
+                "The provided document does not contain sufficient information to answer this question "
+                f"reliably ({reason})."
+            ),
+            sources=retrieved_results,
+            context_text="",
+            is_grounded=False,
+            model_used=llm_client.model if is_llm else "builtin-extractive-synthesizer",
+            citation_validation={
+                "status": "checked" if is_llm else "not_applicable_extractive",
+                "cited_pages": [],
+                "retrieved_pages": sorted(list({r.chunk.page_number for r in retrieved_results})),
+                "valid_citations": [],
+                "hallucinated_citations": [],
+                "is_valid": True if is_llm else None,
+            },
+            rewritten_query=search_query,
+            abstained=True,
+            abstention_reason=reason,
+        )
 
     response = llm_client.generate_grounded_answer(
         query=question,
