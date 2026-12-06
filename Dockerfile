@@ -1,40 +1,63 @@
-# Use official lightweight Python runtime
-FROM python:3.11-slim
+# syntax=docker/dockerfile:1
 
-# Set environment variables
+FROM python:3.11-slim AS builder
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    STREAMLIT_SERVER_PORT=8501 \
-    STREAMLIT_SERVER_ADDRESS=0.0.0.0 \
-    STREAMLIT_SERVER_HEADLESS=true
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/opt/hf_cache
 
-# Install essential system dependencies
+WORKDIR /build
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Create working directory
+COPY requirements.lock ./
+RUN python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install \
+      --index-url https://download.pytorch.org/whl/cpu \
+      --extra-index-url https://pypi.org/simple \
+      -r requirements.lock
+
+# Pre-download default embedding model so cold-start works offline
+RUN /opt/venv/bin/python -c "\
+from sentence_transformers import SentenceTransformer; \
+SentenceTransformer('all-MiniLM-L6-v2')"
+
+
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    HF_HOME=/app/.cache/huggingface \
+    STREAMLIT_SERVER_HEADLESS=true \
+    STREAMLIT_SERVER_PORT=8501 \
+    STREAMLIT_SERVER_ADDRESS=0.0.0.0
+
+RUN groupadd --gid 1000 appuser && \
+    useradd --uid 1000 --gid appuser --shell /bin/bash --create-home appuser
+
 WORKDIR /app
 
-# Install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appuser /opt/hf_cache /app/.cache/huggingface
 
-# Copy application source code
-COPY . .
+COPY --chown=appuser:appuser .streamlit/ .streamlit/
+COPY --chown=appuser:appuser config/ config/
+COPY --chown=appuser:appuser samples/ samples/
+COPY --chown=appuser:appuser backend.py frontend.py settings.py ui_helpers.py ./
 
-# Create non-root user for container security
-RUN useradd -m -u 1000 appuser && \
-    chown -R appuser:appuser /app
+RUN mkdir -p /app/collections /app/vector_store && \
+    chown -R appuser:appuser /app/collections /app/vector_store /app/.cache
+
 USER appuser
 
-# Expose Streamlit default port
 EXPOSE 8501
 
-# Healthcheck to verify application availability
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=5)" || exit 1
 
-# Launch application
-CMD ["streamlit", "run", "frontend.py"]
+CMD ["streamlit", "run", "frontend.py", "--server.port=8501", "--server.address=0.0.0.0"]
