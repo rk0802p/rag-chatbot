@@ -24,3 +24,7 @@ This protocol governs all retrieval tuning, threshold calibration, and held-out 
 ## 4. Answerability Gate Calibration (Dev Only)
 - Using `dev` top-1 retrieval scores on the selected system, compute ROC/AUROC for `answerable` vs `unanswerable` and select an operating threshold maximizing F1 / balanced refusal accuracy without excessive false refusals.
 - Freeze all chosen parameters in `config/frozen.json` and commit before running `test`.
+
+## 5. Default-Path Latency Trade-off (Dev Finding)
+- At `1200/225` on `dev`, `hybrid+rerank` improves `MRR` (`0.7823` vs `0.6475`) and `nDCG@10` (`0.8040` vs `0.6947`) over `hybrid`, but increases CPU retrieval latency by ~167× (`p50 = 2609.4 ms` vs `15.6 ms`).
+- Therefore `config/frozen.json` keeps `rerank: false` (`hybrid` with `[0.45, 0.40, 0.15]`, `chunk_size=1200`, `chunk_overlap=225`) as the default interactive path, while `hybrid+rerank` remains available as an opt-in sidebar toggle and is reported in the 6-system test comparison.

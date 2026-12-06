@@ -111,3 +111,22 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - **Hybrid weight grid (`1200/225`)**: `(0.35, 0.50, 0.15)` reached `R@5 = 0.8465`, `MRR = 0.6189`.
 - **Answerability gate (`dev` ROC)**: `AUROC = 0.807`, chosen threshold `0.703` (`refusal_precision = 83.3%`, `refusal_recall = 41.7%`, `false_refusal_rate = 2.6%`).
 - Frozen config written to `config/frozen.json`. Test split remains quarantined pending Checkpoint 3 approval.
+
+---
+
+## Phase 3f–3i — Answerability Gate, Held-Out Test, Error Analysis & Smoke-Test Retirement (2026-12-06)
+
+### Actions & Measurements
+- **Answerability Gate (`settings.py`, `backend.py`, `tests/test_regressions.py`)**: Wired `answerability_threshold=0.65` into `query_pdf` (sets `abstained=True`, `abstention_reason`, `is_grounded=False` when top score `< 0.65`). Added regression tests for both built-in and mocked-LLM refusal vs pass-through.
+- **One-Shot Held-Out Test (`eval/run_eval.py --mode test`, `eval/results/test_results.json`)**:
+  - Indexed all 6 corpus documents (`1,641` chunks at `1200/225` in `58.36 s`).
+  - `bm25`: `R@5 = 0.592`, `MRR = 0.565`, `nDCG@10 = 0.571`, `p50 = 17.1 ms`
+  - `dense`: `R@5 = 0.474`, `MRR = 0.367`, `nDCG@10 = 0.392`, `p50 = 12.2 ms`
+  - `rrf`: `R@5 = 0.645`, `MRR = 0.459`, `nDCG@10 = 0.508`, `p50 = 16.9 ms`
+  - `hybrid` (frozen): `R@5 = 0.605`, `MRR = 0.494`, `nDCG@10 = 0.528`, `p50 = 26.6 ms` (`+0.132` R@5 over `dense`, `p = 0.0036`)
+  - `rrf+rerank`: `R@5 = 0.618`, `MRR = 0.554`, `nDCG@10 = 0.574`, `p50 = 2761.6 ms`
+  - `hybrid+rerank`: `R@5 = 0.618`, `MRR = 0.550`, `nDCG@10 = 0.566`, `p50 = 2565.5 ms` (`+0.056` MRR over `hybrid`, `p = 0.0260`)
+  - **Answerability Gate on Test**: `AUROC = 0.795`, `refusal_precision = 0.600`, `refusal_recall = 0.500`, `false_refusal_rate = 0.105` (`TP=34, FN=4, TN=6, FP=6`).
+- **Error Analysis (`eval/ERRORS.md`)**: Cataloged all 16 test-split misses (`7` title/boilerplate hijack, `4` OCR word-fusion noise, `3` paraphrase vocabulary mismatch, `1` heuristic condensation miss, `1` chunk boundary split).
+- **Results & Smoke-Test Cleanup (`eval/RESULTS.md`, `evaluate_rag.py`, `eval_golden_set.py`)**: Wrote `eval/RESULTS.md` with CIs, slices, and plain-language interpretation; relabeled Nebula scripts as synthetic smoke tests and replaced the vacuous `"ceo"` string check with `query_pdf` abstention verification.
+- **Verification**: `ruff check .` passed; `eval-quick` (`42` dev questions on 3 docs) scored `R@5 = 0.833, MRR = 0.558`; `pytest -q` passed (`77 passed in 26.87s`).
