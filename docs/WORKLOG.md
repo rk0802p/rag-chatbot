@@ -184,3 +184,9 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Captured live Streamlit screenshots via Playwright against `streamlit run frontend.py --server.headless true` (`demo_1_sample_load.png`, `demo_2_grounded_qa_preview.png`, `demo_3_abstention_gate.png`) and assembled `docs/assets/demo.gif` (`210.7 KB`, total `docs/assets/` size `640.1 KB`), with zero API keys, `.env` values, or personal paths.
 - Added `docs/DEMO_SCRIPT.md`, embedded the demo GIF, screenshots, and benchmark chart in `readme.md`, and updated the `readme.md` Mermaid architecture diagram (`1200/225` chunking, `0.45/0.40/0.15` hybrid weights, `0.65` answerability gate, `sanitize_document_context()`, and multi-provider support).
 - Verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 44.63s`).
+
+### Phase 9: Documentation & Resume Package
+- Rewrote and deduplicated `readme.md` into a single cohesive document matching `config/frozen.json`, `eval/RESULTS.md`, `eval/ERRORS.md`, current multi-provider support, `90 passed` / `89%` coverage, and an honest Known Limitations section.
+- Created `docs/ARCHITECTURE.md` (module boundaries, native FAISS + JSON persistence, path-traversal isolation, `sanitize_document_context()`, `normalize_citation_brackets()`, `0.65` answerability gate, and latency/quality trade-offs).
+- Created `docs/RESUME_BULLETS.md` (1-line, 2-line, and project summary bullets + 5 technical interview Q&As grounded strictly in `eval/RESULTS.md` and `eval/ERRORS.md`).
+- Verified all `43` relative Markdown links across `9` Markdown files resolve, confirmed `make_chart.py`/`capture_demo.py` are absent from the working tree, confirmed `.env` and `eval/corpus/*.pdf` remain gitignored/untracked, and passed `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 40.22s`).

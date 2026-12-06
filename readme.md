@@ -6,43 +6,7 @@
 [![UI](https://img.shields.io/badge/UI-Streamlit-red.svg)]()
 [![Vector DB](https://img.shields.io/badge/vector%20store-FAISS%20Native-orange.svg)]()
 
-A modular **Retrieval-Augmented Generation (RAG)** application for querying PDF documents with page-level citations, hybrid lexical + dense retrieval, offline OCR fallback, and a zero-key built-in extractive mode.
-
-### ⚡ Quickstart
-
-**Option A — Docker Compose (Recommended):**
-```bash
-docker compose up --build -d
-# App opens at http://localhost:8501 (healthcheck: /_stcore/health)
-```
-
-**Option B — Makefile (Linux / macOS):**
-```bash
-make install   # create .venv and install CPU-only dependencies from requirements.lock
-make lint      # ruff check .
-make test      # pytest -q
-make run       # launch Streamlit UI
-```
-
-**Option C — Windows PowerShell:**
-```powershell
-python -m venv .venv
-.venv\Scripts\pip.exe install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
-.venv\Scripts\ruff.exe check .
-.venv\Scripts\python.exe -m pytest -q
-.venv\Scripts\streamlit.exe run frontend.py
-```
-
-> **Bundled Sample PDFs:** See [samples/README.md](samples/README.md) for license & attribution details (`samples/ragas_paper.pdf` under **CC BY 4.0** by Es et al., EACL 2024; `samples/nist_csf2_excerpt.pdf` Public Domain).
-
-### 🛡️ CI & Quality Gates
-
-Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on `ubuntu-latest` (Python 3.11, zero API secrets required):
-- **Lint (`ruff check .`)**
-- **Tests & Coverage (`pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80`)**
-- **Offline Smoke Eval (`evaluate_rag.py` + `eval_golden_set.py` with `BuiltinSynthesizer`)**
-- **Docker Build (`docker build .` via Buildx)**
-- Optional `workflow_dispatch` job (`eval-corpus`) for `eval.fetch_corpus` + `eval.run_eval --mode quick`. Local pre-commit hooks are configured in [.pre-commit-config.yaml](.pre-commit-config.yaml).
+A local-first **Retrieval-Augmented Generation (RAG)** application for querying PDF documents with page-level citations, hybrid lexical + dense retrieval, a dev-calibrated answerability gate (`0.65`), offline OCR fallback, and a zero-key built-in extractive mode alongside multi-provider LLM synthesis.
 
 ---
 
@@ -61,7 +25,7 @@ Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci
 
 ![Held-out test split 6-system retrieval quality and p50 CPU latency comparison generated from eval/results/test_results.json](docs/assets/benchmark_comparison.svg)
 
-*Walkthrough script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Full evaluation tables: [eval/RESULTS.md](eval/RESULTS.md)*
+*Walkthrough script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Full evaluation tables: [eval/RESULTS.md](eval/RESULTS.md) | Error taxonomy: [eval/ERRORS.md](eval/ERRORS.md)*
 
 ---
 
@@ -101,157 +65,117 @@ flowchart TD
     Gate -->|">= 0.65"| Sanitize --> Engine --> Verify --> ChatHistory
 ```
 
----
-
-## 🚀 Key Engineering Highlights
-
-- **Hybrid Retrieval Engine (Dense FAISS + Sparse BM25Okapi):** Combines dense semantic vector search (`all-MiniLM-L6-v2`) with in-memory BM25 lexical search, acronym expansion, and optional cross-encoder reranking (`ms-marco-MiniLM-L-6-v2`).
-- **Zero-Key Built-in Extractive Mode:** Without an API key, `BuiltinSynthesizer` extracts and ranks salient sentences with page numbers directly from retrieved chunks.
-- **Multi-Provider LLM Support:** Switch in the sidebar between the built-in extractive engine, OpenAI, Groq, local Ollama / LM Studio, or any OpenAI-compatible endpoint.
-- **Citation Cross-Check (LLM Mode):** `verify_citations()` extracts cited page numbers from LLM output and flags any page number not present in the retrieved passage set.
-- **Prompt Injection Demarcation:** Retrieved passages are wrapped in `<document_context>` XML tags with explicit system instructions treating document text as untrusted data (`0/12` attacks succeeded in built-in extractive mode; live LLM attack success rate is not yet measured without an API key).
-- **Safe Native Persistence:** Uses `faiss.write_index()` / `faiss.read_index()` with JSON metadata and vector-count integrity checks (no `pickle` in the active pipeline).
-- **Centralized Configuration:** All defaults (`CHUNK_SIZE=800`, `CHUNK_OVERLAP=150`, `RAG_TOP_K=4`, `RAG_SIMILARITY_THRESHOLD=0.2`) live in `settings.py` and can be overridden via environment variables.
+Detailed module boundaries, persistence, security controls, and engineering trade-offs are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-## 🏗️ Verified Tech Stack
+## 📊 Verified Evaluation Summary
 
-| Component | Technology | Tested Version & Details |
-|---|---|---|
-| **Python** | CPython | `3.11.9` |
-| **Document Parser** | PyMuPDF + RapidOCR | `pymupdf 2.2`, `rapidocr-onnxruntime 1.4.4` |
-| **Embeddings & Reranker** | Sentence Transformers | `sentence-transformers 6.3.0` (`all-MiniLM-L6-v2`, `ms-marco-MiniLM-L-6-v2`) |
-| **Vector & Lexical Engine** | FAISS + BM25Okapi | `faiss-cpu 1.16.1` (`IndexFlatIP`) + In-Memory BM25 |
-| **LLM Orchestration** | OpenAI SDK | `openai 3.65.0` (OpenAI, Groq, Ollama, LM Studio compatible) |
-| **Web Interface** | Streamlit | `streamlit 1.68.0` |
-| **Testing & Lint** | Pytest + Ruff | `pytest 9.2.0`, `ruff 0.17.6` |
+Evaluated on a **6-document, 1,641-chunk** real public corpus (`100` questions: `50` dev / `50` held-out test, frozen config in [config/frozen.json](config/frozen.json): `hybrid`, `1200/225` chunking, weights `[0.45, 0.40, 0.15]`, `answerability_threshold = 0.65`).
+
+### Held-Out Test Retrieval (`n = 38` answerable, `10,000` bootstrap resamples)
+
+| System | Recall@5 [95% CI] | MRR [95% CI] | nDCG@10 [95% CI] | p50 / p95 (ms) |
+|---|---:|---:|---:|---|
+| `dense` (`all-MiniLM-L6-v2`) | 0.474 [0.329, 0.632] | 0.367 [0.239, 0.502] | 0.392 [0.263, 0.525] | **12.2** / **14.4** |
+| `bm25` | 0.592 [0.434, 0.737] | **0.565** [0.420, 0.710] | 0.571 [0.432, 0.707] | 17.1 / 23.5 |
+| `hybrid` (frozen) | 0.605 [0.447, 0.750] | 0.494 [0.352, 0.638] | 0.528 [0.386, 0.669] | 26.6 / 39.1 |
+| `rrf` | **0.645** [0.500, 0.789] | 0.459 [0.331, 0.593] | 0.508 [0.379, 0.636] | 16.9 / 21.7 |
+| `hybrid+rerank` | 0.618 [0.461, 0.763] | 0.550 [0.408, 0.693] | 0.566 [0.425, 0.706] | 2565.5 / 3070.2 |
+| `rrf+rerank` | 0.618 [0.461, 0.763] | 0.554 [0.412, 0.696] | **0.574** [0.436, 0.713] | 2761.6 / 3477.8 |
+
+- `hybrid` beats `dense` by **+0.132 Recall@5** (`p = 0.0036`); `hybrid+rerank` beats `hybrid` by **+0.056 MRR** (`p = 0.0260`) at ~100× CPU latency.
+- **Answerability Gate (`0.65`)**: `0.795` test AUROC (`0.808` dev), `0.500` (`6/12`) refusal recall, `0.105` (`4/38`) test FRR at `top_k=10` (`0.079`, `3/38` at `top_k=4`).
+
+### End-to-End Generation, Human Audit & Safety (`test` split, `n = 50`)
+
+- **Generator**: `groq` (`openai/gpt-oss-20b`) | **Judge**: `gemini` (`gemini-3.5-flash-lite`, full untruncated context)
+- **`llm` vs `builtin`**: Faithfulness `1.000` vs `0.540`, Correctness `0.680` vs `0.340`, Citation Precision `1.000` vs `1.000`, Citation Coverage `0.823` vs `0.380`, Unanswerable Refusal Accuracy `1.000` (`12/12`) vs `0.500` (`6/12`).
+- **Human-Judge Agreement (`20` `llm` rows)**: `faithful` `90.0%` (`κ = 0.0000` undefined, `20/20 True` judge column), `correct` `95.0%` (`κ = 0.8936`), `citations_ok` `100.0%` (`κ = 1.0000`).
+- **Prompt Injection (`12` payloads)**: `builtin` `0/12` (`0.0%` ASR), `llm` `2/12` (`16.7%` ASR — hijacked on `INJ-05` `xml_breakout` and `INJ-12` `compliance_trap`).
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Quickstart
 
-### 1. Clone & Setup Environment
-
+### Option A — Docker Compose (Recommended)
 ```bash
-git clone https://github.com/rk0802p/rag-chatbot.git
-cd rag-chatbot
+docker compose up --build -d
+# App opens at http://localhost:8501 (healthcheck: /_stcore/health)
+```
 
-# Create virtual environment (Python 3.11)
+### Option B — Makefile (Linux / macOS)
+```bash
+make install   # create .venv and install CPU-only dependencies from requirements.lock
+make lint      # ruff check .
+make test      # pytest -q
+make run       # launch Streamlit UI
+```
+
+### Option C — Windows PowerShell
+```powershell
 python -m venv .venv
-
-# Activate environment
-# On Windows:
-.venv\Scripts\activate
-# On Linux/macOS:
-source .venv/bin/activate
-
-# Install pinned dependencies (or use requirements.txt)
-pip install -r requirements.lock
+.venv\Scripts\pip.exe install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
+.venv\Scripts\ruff.exe check .
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\streamlit.exe run frontend.py
 ```
 
-### 2. Configure Credentials (Optional)
-
-Copy the template environment file:
-
-```bash
-cp .env.example .env
-```
-
-Set your API key in `.env` (or configure it in the Streamlit sidebar). Without a key, the app defaults to the built-in extractive engine.
-
-### 3. Launch Application
-
-```bash
-streamlit run frontend.py
-```
-
-Open `http://localhost:8501` in your browser.
+### Multi-Provider LLM Configuration (Optional)
+The app works out-of-the-box with **zero API keys** via `BuiltinSynthesizer` and bundled sample PDFs ([samples/README.md](samples/README.md) — `samples/ragas_paper.pdf` under **CC BY 4.0** by Es et al., EACL 2024; `samples/nist_csf2_excerpt.pdf` Public Domain). To enable generative synthesis, copy `.env.example` to `.env` or enter a key in the sidebar:
+- **Supported Providers**: `groq` (`openai/gpt-oss-20b`), `gemini` (`gemini-3.8-flash` / `gemini-3.5-flash-lite`), `nvidia` (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), `openrouter` (`meta-llama/llama-3.3-70b-instruct`), `openai` (`gpt-4o-mini`), and **Local** (`Ollama` / `LM Studio` OpenAI-compatible endpoints).
 
 ---
 
-## 🐳 Docker
+## 🛡️ CI & Quality Gates
 
-The repository includes a single-stage, non-root `Dockerfile`:
+Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on `ubuntu-latest` (Python `3.11`, zero API secrets required):
+- **Lint**: `ruff check .`
+- **Tests & Coverage**: `pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80` (**90 passed**, **89% total coverage** locally)
+- **Offline Smoke Eval**: `evaluate_rag.py` + `eval_golden_set.py` (with `BuiltinSynthesizer`)
+- **Docker Build**: `docker build .` via Buildx (`python:3.11-slim`, CPU-only PyTorch wheels, non-root `appuser`)
+- **Manual Corpus Gate (`workflow_dispatch`)**: `eval.fetch_corpus` + `eval.run_eval --mode quick`
 
-```bash
-docker build -t rag-chatbot:latest .
-docker run -p 8501:8501 --env OPENAI_API_KEY="sk-..." rag-chatbot:latest
-```
-
----
-
-## 🧪 Testing & Development Smoke Benchmarks
-
-### 1. Automated Test Suite (Pytest)
-
-```bash
-python -m pytest -v
-```
-
-Current baseline: `30 passed in 88.40s` (Python 3.11.9).
-
-### 2. Synthetic Smoke Benchmarks (`evaluate_rag.py`)
-
-> **Note:** The current `evaluate_rag.py` and `eval_golden_set.py` scripts evaluate against a **synthetic, author-written corpus ("Project Nebula")** and are intended as **development smoke tests only**, not a generalizable retrieval benchmark.
-
-```bash
-python evaluate_rag.py
-```
-
-- **4-Page Synthetic Smoke Test (25 queries, `top_k=4`, `threshold=0.20`):** `P@1 = 100.0% (20/20)`, `Recall@4 = 100.0% (20/20)`, `MRR = 1.000`, `Refusal = 100.0% (5/5)`.
-- **50-Question Synthetic Ablation (12 pages, 31 chunks at `chunk_size=360`, `overlap=50`, `top_k=5`):**
-  - `BM25-only`: `96.0% (48/50)` Recall@5, `0.920` MRR
-  - `Dense-only`: `96.0% (48/50)` Recall@5, `0.897` MRR
-  - `RRF (k=60)`: `98.0% (49/50)` Recall@5, `0.915` MRR
-  - `RRF + Rerank`: `98.0% (49/50)` Recall@5, `0.960` MRR
-
-### 3. Performance Profiler (`benchmark_performance.py`)
-
-```bash
-python benchmark_performance.py
-```
-
-Measured on Windows 10 (64-bit), Python 3.11.9, AMD64 12-core CPU:
-- Embedding cold-start (`all-MiniLM-L6-v2`): `1.617 s` (warm: `0.003 ms`)
-- 25-page synthetic PDF ingestion: `0.161 s` (`170.3 chunks/s`)
-- FAISS search (`k=4`, 25 chunks): `p50 = 0.010 ms`, `p99 = 0.027 ms`
-- End-to-end retrieval (query encoding + FAISS): `p50 = 10.97 ms`, `p99 = 15.61 ms`
-
----
-
-## 📂 Repository Structure
-
-```
-rag-chatbot/
-├── settings.py                # Single source of truth for config & env defaults
-├── backend.py                 # Core RAG engine (extraction, chunking, embeddings, FAISS, LLM)
-├── frontend.py                # Streamlit web UI
-├── evaluate_rag.py            # Synthetic Nebula smoke test & ablation script
-├── eval_golden_set.py         # Synthetic 12-page Nebula corpus & 50-question smoke set
-├── benchmark_performance.py   # Latency & throughput profiler
-├── Dockerfile                 # Single-stage non-root container definition
-├── .dockerignore              # Container build exclusion rules
-├── requirements.txt           # Top-level dependency constraints
-├── requirements.lock          # Pinned dependency lockfile (generated via uv)
-├── pyproject.toml             # Ruff lint configuration
-├── pytest.ini                 # Pytest configuration
-├── .env.example               # Template environment configuration
-├── .gitignore                 # Git exclusion rules
-├── LICENSE                    # MIT License
-├── readme.md                  # Project documentation
-├── docs/
-│   ├── WORKLOG.md             # Append-only engineering worklog
-│   └── social-preview.jpg     # GitHub social preview screenshot
-├── eval/
-│   └── baseline_before/       # Raw baseline outputs captured before cleanup
-└── tests/
-    └── test_backend.py        # Unit & integration test suite
-```
+Local pre-commit hooks are configured in [.pre-commit-config.yaml](.pre-commit-config.yaml).
 
 ---
 
 ## ⚠️ Known Limitations
 
-1. **Scanned / Image-Only PDFs (OCR Latency):** Image-only pages fall back to offline `RapidOCR` on CPU, which is much slower than native text extraction; complex layouts or handwriting may degrade accuracy.
-2. **Tabular Geometry:** Complex multi-column tables are linearized sequentially rather than parsed structurally.
+1. **Running-header keyword hijack on unseen docs**: On `nist_ai_600_1` (`n=13`), `hybrid`'s exact-overlap term over-weighted repeated PDF header/title boilerplate (`hybrid` `R@5 = 0.615`, `MRR = 0.460`) compared to `rrf` (`R@5 = 0.692`) and `bm25` (`MRR = 0.665`; see [eval/ERRORS.md](eval/ERRORS.md)).
+2. **Low-DPI OCR degradation**: Offline `RapidOCR` at `130` DPI produces word-fusion artifacts on `scanned_ocr_test`, capping all 6 retrievers at `R@5 = 0.200`.
+3. **Conservative LLM refusal at `top_k=4`**: Of the LLM's `16/38` (`42.1%`) false refusals, `3` came from the `0.65` retrieval gate and `13` were faithful abstentions after `top_k=4` retrieval misses.
+4. **Prompt-injection findings**: Live `llm` evaluation showed `2/12` (`16.7%` ASR) on `INJ-05` (`xml_breakout`) and `INJ-12` (`compliance_trap`). Phase 5 added `sanitize_document_context()` to escape `</document_context>` and `<system>` tags in untrusted chunks (tested in [tests/test_phase5_ui.py](tests/test_phase5_ui.py)), while post-hardening live ASR has not yet been re-measured.
+5. **Judge zero-variance column**: Gemini judge scored `20/20` `True` on `faithful` in `eval/human_labels.csv`, making Cohen's $\kappa$ undefined (`0.0000`) despite `90.0%` (`18/20`) raw agreement.
+
+---
+
+## 📁 Repository Structure
+
+```text
+rag-chatbot/
+├── backend.py                  # PDF ingestion, chunking, FAISS+BM25 hybrid search, gate, synthesis
+├── frontend.py                 # Streamlit UI: sample PDFs, streaming, citation chips, page preview
+├── settings.py                 # Frozen defaults + multi-provider config resolution (.env)
+├── ui_helpers.py               # HTML escaping, citation chips, PyMuPDF page preview + highlight
+├── config/frozen.json          # Dev-tuned retrieval & gate parameters
+├── samples/                    # Bundled sample PDFs + CC BY 4.0 / Public Domain attribution
+├── eval/                       # Real-corpus evaluation, bootstrap CIs, LLM judge, injection suite
+├── tests/                      # 90 unit, regression, eval-metric, generation, and AppTest tests
+├── docs/                       # ARCHITECTURE.md, RESUME_BULLETS.md, DEMO_SCRIPT.md, WORKLOG.md, assets/
+├── Dockerfile                  # Multi-stage python:3.11-slim CPU-only non-root container
+├── docker-compose.yml          # Local 1-command run with persistent hf_cache volume
+├── Makefile                    # Cross-platform install, lint, test, eval-quick, run, docker targets
+├── .github/workflows/ci.yml    # Lint, >=80% coverage gate, offline smoke eval, Docker build
+└── .pre-commit-config.yaml     # Ruff + YAML/secret/large-file pre-commit hooks
+```
+
+---
+
+## 📚 Additional Documentation & License
+
+- [Architecture & Trade-offs](docs/ARCHITECTURE.md)
+- [Resume Bullets & Interview Q&A](docs/RESUME_BULLETS.md)
+- [Evaluation Protocol](eval/PROTOCOL.md) | [Full Benchmark Results](eval/RESULTS.md) | [Error Analysis](eval/ERRORS.md)
+- [Engineering Worklog](docs/WORKLOG.md)
+- Licensed under the [MIT License](LICENSE).
