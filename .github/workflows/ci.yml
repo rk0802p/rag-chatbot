@@ -45,7 +45,7 @@ jobs:
       - name: Install CPU-only dependencies
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
-          pip install pytest-cov
+          pip install --no-cache-dir pytest-cov hypothesis
       - name: Run pytest with coverage gate
         run: pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-report=term-missing --cov-fail-under=80
 
