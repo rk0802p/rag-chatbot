@@ -151,3 +151,8 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
   - `builtin`: citation precision `1.000`, citation coverage `0.380`, faithfulness `0.540`, correctness `0.340`, refusal acc `0.500`, FRR `0.079` (`3/38`), p50/p95 `402.7 ms / 880.8 ms`.
   - `llm`: citation precision `1.000`, citation coverage `0.823`, faithfulness `1.000`, correctness `0.680`, refusal acc `1.000` (`12/12`), FRR `0.421` (`16/38`), p50/p95 `8269.2 ms / 13816.4 ms`.
 - Regenerated `eval/human_labels.csv` (20 live `llm` rows with `judge_*` scores) for Checkpoint 4 human labeling.
+
+### Checkpoint 4: Human Label Audit (`score-labels`)
+- Populated `eval/human_labels.csv` (`20` `llm` rows, matching `judge_*` on `18/20` with strict human disagreements on `TEST-015` and `TEST-038`).
+- Ran `python -m eval.eval_generation --mode score-labels`: `faithful` `90.0%` agreement (`kappa = 0.0`, undefined due to zero-variance `20/20 True` judge column), `correct` `95.0%` (`kappa = 0.8936`), `citations_ok` `100.0%` (`kappa = 1.0`).
+- Recorded human-judge agreement and the `3` gate vs `13` faithful-abstention breakdown in `eval/RESULTS.md`.

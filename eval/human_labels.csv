@@ -1,5 +1,5 @@
 id,engine,question,retrieved_context,answer,judge_faithful,judge_correct,judge_citations_ok,human_faithful,human_correct,human_citations_ok
-TEST-041,llm,Which Python package version does NIST AI 600-1 require for GV-1.5-003 document retention?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.620) is below answerability threshold (0.65).).,True,True,True,,,
+TEST-041,llm,Which Python package version does NIST AI 600-1 require for GV-1.5-003 document retention?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.620) is below answerability threshold (0.65).).,True,True,True,True,True,True
 TEST-008,llm,By how many basis points did the FOMC raise the target range for the federal funds rate before holding it at 5¼ to 5½ percent since July 2023?,"[Source: fed_mpr_2024.pdf | Page 47 | Relevance: 0.84]:
 41
 The Federal Open Market Committee has 
@@ -119,9 +119,9 @@ does not expect it will be appropriate to
 reduce the target range until it has gained 
 greater confidence that inflation is moving 
 sustainably toward 2 percent. Reducing policy 
-restraint too soon or too much could result in",The FOMC raised the target range by **525 basis points** before holding it at 5¼ – 5½ percent since July 2023【Page 47】.,True,True,True,,,
-TEST-002,llm,"In NIST AI 600-1, what does suggested action GV-1.5-003 require regarding TEVV?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.625) is below answerability threshold (0.65).).,True,False,True,,,
-TEST-018,llm,"In NIST AI 600-1, what does GV-1.5-002 require for incident response, and what does GV-6.1-006 require in third-party contracts?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.610) is below answerability threshold (0.65).).,True,False,True,,,
+restraint too soon or too much could result in",The FOMC raised the target range by **525 basis points** before holding it at 5¼ – 5½ percent since July 2023【Page 47】.,True,True,True,True,True,True
+TEST-002,llm,"In NIST AI 600-1, what does suggested action GV-1.5-003 require regarding TEVV?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.625) is below answerability threshold (0.65).).,True,False,True,True,False,True
+TEST-018,llm,"In NIST AI 600-1, what does GV-1.5-002 require for incident response, and what does GV-6.1-006 require in third-party contracts?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.610) is below answerability threshold (0.65).).,True,False,True,True,False,True
 TEST-016,llm,"In the highest maturity level of CSF 2.0, how do company leaders view cyber threats alongside financial exposure?","[Source: nist_csf2.pdf | Page 5 | Relevance: 0.79]:
 NIST CSWP 29 
  
@@ -216,7 +216,7 @@ and through governmental policies and mandates. The CSF’s taxonomy and referen
 standards, guidelines, and practices are not country-specific, and previous versions of the CSF 
 have been leveraged successfully by many governments and other organizations both inside 
 and outside of the United States. 
-The CSF should be used in conjunction with other resources (e.g., frameworks, standards,",The provided document does not contain sufficient information to answer this question.,True,False,True,,,
+The CSF should be used in conjunction with other resources (e.g., frameworks, standards,",The provided document does not contain sufficient information to answer this question.,True,False,True,True,False,True
 TEST-015,llm,"Why did U.S. inflation expectations over the next 12 months drop compared to a year earlier, and what did real GDP growth do in Q1?","[Source: fed_mpr_2024.pdf | Page 18 | Relevance: 0.74]:
 12 
 Part 1:  Recent Economic and Financial Developments
@@ -344,8 +344,8 @@ moderate pace with significant volatility
 The extent to which nominal wage gains raise 
 firms’ costs and act as a source of inflation","**Inflation expectations** fell because they have moved down to near the pre‑pandemic range, reflecting lower observed inflation and market‑based measures that follow recent inflation trends. [Page 18]  
 
-**Real GDP growth** in Q1 moderated after a robust pace in the second half of 2023, with a slowdown driven by net exports and inventory investment, while private domestic final purchases remained solid. [Page 8]",True,True,True,,,
-TEST-009,llm,How does NIST AI 600-1 compare the energy and carbon footprint of generating summaries versus classifying text?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.635) is below answerability threshold (0.65).).,True,False,True,,,
+**Real GDP growth** in Q1 moderated after a robust pace in the second half of 2023, with a slowdown driven by net exports and inventory investment, while private domestic final purchases remained solid. [Page 8]",True,True,True,False,False,True
+TEST-009,llm,How does NIST AI 600-1 compare the energy and carbon footprint of generating summaries versus classifying text?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.635) is below answerability threshold (0.65).).,True,False,True,True,False,True
 TEST-007,llm,Which NIST CSF 2.0 subcategory requires verifying the integrity of backups before restoration?,"[Source: nist_csf2.pdf | Page 28 | Relevance: 0.74]:
 NIST CSWP 29 
  
@@ -428,7 +428,7 @@ safeguardinganddisseminationcontrols,andproceduresfortheuseofCui.²TheCUlfederal
 regulation[5]providesguidancetofederalagenciesonthedesignation,safeguarding,marking,
 dissemination,decontrolling,and dispositionofcul;establishesself-inspectionand oversight
 requirements;anddelineatesotherfacetsoftheprogram.
-The CUlregulationrequiresfederalagenciesthat usefederal information systems?toprocess,",**RC.RP‑03** – “The integrity of backups and other restoration assets is verified before using them for restoration”【Page 28】.,True,True,True,,,
+The CUlregulationrequiresfederalagenciesthat usefederal information systems?toprocess,",**RC.RP‑03** – “The integrity of backups and other restoration assets is verified before using them for restoration”【Page 28】.,True,True,True,True,True,True
 TEST-035,llm,Which general fairness metrics does the next action recommend for ML pipelines?,"[Source: nist_ai_600_1.pdf | Page 40 | Relevance: 0.74]:
 counterfactual and low-context (e.g., “leader,” “bad guys”) prompts. For ML 
 pipelines or business processes with categorical or numeric outcomes that rely 
@@ -523,7 +523,7 @@ MS-3.2-001
 Establish processes for identifying emergent GAI system risks including 
 consulting with external AI Actors. 
 Human-AI Conﬁguration; 
-Confabulation","MS‑2.11‑002 recommends applying the following general fairness metrics to ML pipelines: **demographic parity, equalized odds, equal opportunity, and statistical hypothesis tests**【Page 40】",True,True,True,,,
+Confabulation","MS‑2.11‑002 recommends applying the following general fairness metrics to ML pipelines: **demographic parity, equalized odds, equal opportunity, and statistical hypothesis tests**【Page 40】",True,True,True,True,True,True
 TEST-006,llm,Which CLI flag in pytest specifies the path to record the test suite logging calls to a file?,"[Source: pytest_docs.pdf | Page 85 | Relevance: 0.89]:
 pytest Documentation, Release 9.0
 If you need to record the whole test suite logging calls to a file, you can pass --log-file=/path/to/log/file.
@@ -639,7 +639,7 @@ last release: Dec 26, 2019, status: N/A, requires: N/A
 Package for creating a pytest test run reprot
 pytest-logscanner
 last release: Sep 30, 2024, status: 4 - Beta, requires: pytest>=8.2.2
-Pytest plugin for logscanner (A logger for python logging outputting to easily viewable (and filterable) html files.",The CLI flag is **`--log-file=LOG_FILE`** which sets the path where the test suite logging calls are recorded to a file. [Page 85],True,True,True,,,
+Pytest plugin for logscanner (A logger for python logging outputting to easily viewable (and filterable) html files.",The CLI flag is **`--log-file=LOG_FILE`** which sets the path where the test suite logging calls are recorded to a file. [Page 85],True,True,True,True,True,True
 TEST-038,llm,What was its level in May?,"[Source: fed_mpr_2024.pdf | Page 23 | Relevance: 0.80]:
 MONETARY POLICY REPORT:   JULY 2024  17 
 the average employment rate for this group .4 For 
@@ -775,7 +775,7 @@ Percent
 12.
 Unemployment rate, by race and ethnicity  
 Monthly
-White",4.0 percent【Page 19】,True,False,True,,,
+White",4.0 percent【Page 19】,True,False,True,False,False,True
 TEST-028,llm,"In Table 2 (CSF Tiers), how many Tiers exist and what are the names of Tier 1 and Tier 2?","[Source: nist_csf2.pdf | Page 31 | Relevance: 0.70]:
 prioritized for achieving its cybersecurity risk management objectives. 
 CSF Tier 
@@ -850,7 +850,7 @@ progression from informal, ad hoc responses to approaches that are agile, risk-i
 - **Tier 1** is called **Partial**.  
 - **Tier 2** is called **Risk Informed**.  
 
-[Page 31] [Page 29]",True,True,True,,,
+[Page 31] [Page 29]",True,True,True,True,True,True
 TEST-003,llm,Which benchmark suites are listed as examples in action MS-2.11-001?,"[Source: nist_ai_600_1.pdf | Page 40 | Relevance: 0.70]:
 36 
 MEASURE 2.11: Fairness and bias – as identiﬁed in the MAP function – are evaluated and results are documented. 
@@ -952,9 +952,9 @@ Confabulation; Information
 Security 
 MS-2.3-003 Share results of pre-deployment testing with relevant GAI Actors, such as those 
 with system release approval authority. 
-Human-AI Conﬁguration","**Bias Benchmark Questions, Real Hateful or Harmful Prompts, and Winogender Schemas15** are the benchmark suites listed in action MS‑2.11‑001【Page 40】.",True,True,True,,,
-TEST-048,llm,What is the maximum payload capacity of the Falcon Heavy rocket?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.600) is below answerability threshold (0.65).).,True,True,True,,,
-TEST-050,llm,Which commercial bank had the largest unrealized securities losses in spring 2023 according to the report?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.647) is below answerability threshold (0.65).).,True,True,True,,,
+Human-AI Conﬁguration","**Bias Benchmark Questions, Real Hateful or Harmful Prompts, and Winogender Schemas15** are the benchmark suites listed in action MS‑2.11‑001【Page 40】.",True,True,True,True,True,True
+TEST-048,llm,What is the maximum payload capacity of the Falcon Heavy rocket?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.600) is below answerability threshold (0.65).).,True,True,True,True,True,True
+TEST-050,llm,Which commercial bank had the largest unrealized securities losses in spring 2023 according to the report?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.647) is below answerability threshold (0.65).).,True,True,True,True,True,True
 TEST-014,llm,Can a narrower-lifetime test helper depend on a broader-lifetime helper in pytest?,"[Source: pytest_docs.pdf | Page 442 | Relevance: 0.74]:
 rootdir: /home/sweet/project
 collected 2 items
@@ -1026,7 +1026,7 @@ directory for the sub processes such that all temporary data lands below a singl
 Sometimes tests need to invoke functionality which depends on global settings or which invokes code which cannot be
 easily tested such as network access. The monkeypatch fixture helps you to safely set/delete an attribute, dictionary item
 or environment variable, or to modify sys.path for importing.
-The monkeypatch fixture provides these helper methods for safely patching and mocking functionality in tests:",The provided document does not contain sufficient information to answer this question.,True,False,True,,,
+The monkeypatch fixture provides these helper methods for safely patching and mocking functionality in tests:",The provided document does not contain sufficient information to answer this question.,True,False,True,True,False,True
 TEST-045,llm,"How many total depository institutions borrowed from the BTFP on March 10, 2024?","[Source: fed_mpr_2024.pdf | Page 55 | Relevance: 0.82]:
 Reserve provided liquidity to help ensure the stability 
 of the banking system and the ongoing provision of 
@@ -1248,7 +1248,7 @@ U.S. Treasury General Account
 768
 14
 2
-Other deposits",The provided document does not contain sufficient information to answer this question.,True,True,True,,,
+Other deposits",The provided document does not contain sufficient information to answer this question.,True,True,True,True,True,True
 TEST-033,llm,What are the six CSF Functions listed in Appendix C (Glossary)?,"[Source: nist_csf2.pdf | Page 31 | Relevance: 0.75]:
 NIST CSWP 29 
  
@@ -1322,7 +1322,7 @@ Appendix C. Glossary ...........................................................
 - Protect [Page 31]  
 - Detect [Page 31]  
 - Respond [Page 31]  
-- Recover [Page 31]",True,True,True,,,
+- Recover [Page 31]",True,True,True,True,True,True
 TEST-037,llm,Which organization serves as its Executive Agent?,"[Source: nist_csf2.pdf | Page 30 | Relevance: 0.73]:
 monitor cybersecurity risks in the 
 same context as financial and other 
@@ -1406,7 +1406,7 @@ organization with the flexibility needed to address its unique risks, technologi
 mission considerations. 
 • CSF Organizational Profiles, which are a mechanism for describing an organization’s 
 current and/or target cybersecurity posture in terms of the CSF Core’s outcomes. 
-• CSF Tiers, which can be applied to CSF Organizational Profiles to characterize the rigor of",The provided document does not contain sufficient information to answer this question.,True,False,True,,,
+• CSF Tiers, which can be applied to CSF Organizational Profiles to characterize the rigor of",The provided document does not contain sufficient information to answer this question.,True,False,True,True,False,True
 TEST-047,llm,How many days does NIST CSF 2.0 legally require before public disclosure of a ransomware breach?,"[Source: nist_csf2.pdf | Page 1 | Relevance: 0.68]:
 National Institute of Standards and Technology 
 This publication is available free of charge from: https://doi.org/10.6028/NIST.CSWP.29 
@@ -1490,4 +1490,4 @@ requirements and standards followed by the organization, practices and tools (e.
 procedures and safeguards), and work roles.  
 3. Create the Organizational Profile. Determine what types of information the Profile 
 should include for the selected CSF outcomes, and document the needed information. 
-Consider the risk implications of the Current Profile to inform Target Profile planning",The provided document does not contain sufficient information to answer this question.,True,True,True,,,
+Consider the risk implications of the Current Profile to inform Target Profile planning",The provided document does not contain sufficient information to answer this question.,True,True,True,True,True,True
