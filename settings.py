@@ -40,7 +40,8 @@ PROVIDER_SPECS: Dict[str, ProviderSpec] = {
         name="nvidia",
         key_env="NVIDIA_API_KEY",
         base_url="https://integrate.api.nvidia.com/v1",
-        default_model="meta/llama-3.3-70b-instruct",
+        # meta/llama-3.3-70b-instruct retired (410 Gone) on NIM
+        default_model="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
     ),
     "openrouter": ProviderSpec(
         name="openrouter",
