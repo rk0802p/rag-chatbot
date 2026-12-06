@@ -1,0 +1,1093 @@
+id,engine,question,retrieved_context,answer,judge_faithful,judge_correct,judge_citations_ok,human_faithful,human_correct,human_citations_ok
+TEST-041,builtin,Which Python package version does NIST AI 600-1 require for GV-1.5-003 document retention?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.620) is below answerability threshold (0.65).).,,,,,,
+TEST-008,builtin,By how many basis points did the FOMC raise the target range for the federal funds rate before holding it at 5¼ to 5½ percent since July 2023?,"[Source: fed_mpr_2024.pdf | Page 47 | Score: 0.84]:
+41
+The Federal Open Market Committee has 
+held the federal funds rate steady . . .
+The Federal Reserve conducts monetary 
+policy to promote its statutory goals of 
+maximum employment and price stability. 
+(See the box “Monetary Policy Independence, 
+Transparency, and Accountability.”)  Inflation 
+has eased over the past year but has remained 
+elevated while the economy has continued 
+to expand at a solid pace. Job gains have 
+been strong, and the unemployment rate has 
+remained low. Against this backdrop, the 
+Federal Open Market Committee (FOMC) 
+has maintained a restrictive stance of policy 
+at recent meetings to keep demand in line 
+with supply and reduce inflationary pressures. 
+Since its July 2023 meeting, the Committee 
+has maintained the target range for the federal 
+funds rate at 5¼ to 5½ percent, after having 
+raised the target range a total of 525 basis 
+points starting in early 2022 (figure 46). The 
+FOMC’s policy tightening actions and current 
+policy stance reflect the Committee’s strong 
+commitment to return inflation to its 2 percent 
+objective. Restoring price stability is essential 
+to achieving maximum employment and
+
+---
+
+[Source: fed_mpr_2024.pdf | Page 56 | Score: 0.77]:
+target value and a measure of resource slack in
+the economy .
+Since 2021, infl ation has run above the Federal 
+Open Market Committee’s (FOMC) 2 percent longer-
+run objective, and labor market conditions have been 
+tight . Although infl ation remains elevated, it has eased 
+over the past year, and labor supply and demand 
+have come into better balance . Against this backdrop, 
+the simple monetary policy rules considered in this 
+discussion have called for levels of the policy interest 
+rate over 2021, 2022, and the fi rst half of 2023 that 
+were elevated relative to the FOMC’s target range for 
+the federal funds rate . However, the rates prescribed 
+by these rules for the fi rst quarter of 2024, the most 
+recent quarter for whi","### Direct Answer
+> **However, the rates prescribed 
+by these rules for the fi rst quarter of 2024, the most 
+recent quarter for which data are available, are close 
+to or below the current target range for the federal 
+funds rate at 5¼ to 5½ percent .** [Page 56]
+
+
+### Key Details & Specifications
+
+• **[Page 9]**: The Committee has indicated that 
+it does not expect it will be appropriate to 
+reduce the target range until it has gained 
+greater confidence that inflation is moving 
+sustainably toward 2 percent.
+
+• **[Page 7]**: The Committee 
+does not expect it will be appropriate to 
+reduce the target range until it has gained 
+greater confidence that inflation is moving 
+sustainably toward 2 percent.
+
+• **[Page 47]**: Since its July 2023 meeting, the Committee 
+has maintained the target range for the federal 
+funds rate at 5¼ to 5½ percent, after having 
+raised the target range a total of 525 basis 
+points starting in early 2022 (figure 46).
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-002,builtin,"In NIST AI 600-1, what does suggested action GV-1.5-003 require regarding TEVV?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.625) is below answerability threshold (0.65).).,,,,,,
+TEST-018,builtin,"In NIST AI 600-1, what does GV-1.5-002 require for incident response, and what does GV-6.1-006 require in third-party contracts?",,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.610) is below answerability threshold (0.65).).,,,,,,
+TEST-016,builtin,"In the highest maturity level of CSF 2.0, how do company leaders view cyber threats alongside financial exposure?","[Source: nist_csf2.pdf | Page 5 | Score: 0.79]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ iv
+Preface 
+The Cybersecurity Framework (CSF) 2.0 is designed to help organizations of all sizes and sectors 
+— including industry, government, academia, and nonprofit — to manage and reduce their 
+cybersecurity risks. It is useful regardless of the maturity level and technical sophistication of an 
+organization’s cybersecurity programs. Nevertheless, the CSF does not embrace a one-size-fits-
+all approach. Each organization has both common and unique risks, as well as varying risk 
+appetites and tolerances, specific missions, and objectives to achieve those missions. By 
+necessity, the way organizations implement the CSF will vary. 
+Ideally, the CSF will be used to address cybersecurity risks alongside other risks of the 
+enterprise, including those that are financial, privacy, supply chain, reputational, technological, 
+or physical in nature. 
+The CSF describes desired outcomes that are intended to be understood by a broad audience, 
+including executives, managers, and practitioners, regardless of their cybersecurity expertise.
+
+---
+
+[Source: nist_csf2.pdf | Page 2 | Score: 0.63]:
+The NIST Cybersecurity Framework (CSF) 2.0 
+ i 
+NIST CSWP 29 
+February 26, 2024 
+Abstract
+The NIST Cybersecurity Framework (CSF) 2.0 provides guidance to industry, government 
+agencies, and other organizations to manage cybersecurity risks. It offers a taxonomy of high-
+level cybersecurity outcomes that can be used by any organization — regardless of its size, 
+sector, or maturity — to better understand, assess, prioritize, and communicate its 
+cybersecurity efforts. The CSF does not prescribe how outcomes should be achieved. Rather, it 
+links to online resources that provide additional guidance on practices and controls that could 
+be used to achieve those outcomes. This document describes CSF 2.0, its components, and 
+some of the many ways that it can be used. ","### Direct Answer
+> **Ideally, the CSF will be used to address cybersecurity risks alongside other risks of the 
+enterprise, including those that are financial, privacy, supply chain, reputational, technological, 
+or physical in nature.** [Page 5]
+
+
+### Key Details & Specifications
+
+• **[Page 7]**: The CSF is designed to be used by organizations of all sizes and sectors, including industry, 
+government, academia, and nonprofit organizations, regardless of the maturity level of their 
+cybersecurity programs.
+
+• **[Page 24]**: NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+19
+o ID.RA-02: Cyber threat intelligence is received from information sharing forums and 
+sources 
+o ID.RA-03: Internal and external threats to the organization are identified and recorded 
+o ID.RA-04: Potential impacts and likelihoods of threats exploiting vulnerabilities are 
+identified and recorded 
+o ID.RA-05: Threats, vulnerabilities, likelihoods, and impacts are used to understand 
+inherent risk and inform risk response prioritization 
+o ID.RA-06: Risk responses are chosen, prioritized, planned, tracked, and communicated 
+o ID.RA-07: Changes and exceptions are managed, assessed for risk impact, recorded, and 
+tracked 
+o ID.RA-08: Processes for receiving, analyzing, and responding to vulnerability disclosures 
+are established 
+o ID.RA-09: The authenticity and integrity of hardware and software are assessed prior to 
+acquisition and use 
+o ID.RA-10: Critical suppliers are assessed prior to acquisition 
+• Improvement (ID.IM): Improvements to organizational cybersecurity risk management 
+processes, procedures and activities are identified across all CSF Functions
+
+• **[Page 5]**: The CSF describes desired outcomes that are intended to be understood by a broad audience, 
+including executives, managers, and practitioners, regardless of their cybersecurity expertise.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-015,builtin,"Why did U.S. inflation expectations over the next 12 months drop compared to a year earlier, and what did real GDP growth do in Q1?","[Source: fed_mpr_2024.pdf | Page 18 | Score: 0.74]:
+12 
+Part 1:  Recent Economic and Financial Developments
+Forecasters, conducted by the Federal Reserve 
+Bank of Philadelphia, continued to expect 
+PCE price inflation to average 2 percent over 
+the five years beginning five years from now.
+Inflation expectations over a shorter horizon—
+which tend to follow observed inflation more 
+closely and tend to be more volatile—have 
+moved down, on net, since the middle of 
+2022 to near the range seen during the decade 
+before the pandemic. In recent months, the 
+median value for inflation expectations over 
+the next year as measured in the Michigan 
+survey has been generally lower than readings 
+from a year earlier. Similarly, expected 
+inflation for the next year as measured in the 
+Survey of Consumer Expectations, conducted 
+by the Federal Reserve Bank of New York, has 
+also declined, on average, from a year earlier.
+Market-based measures of longer-term 
+inflation compensation, which are based on 
+financial instruments linked to inflation such 
+as Treasury Inflation-Protected Securities, are 
+also broadly in line with readings seen in the 
+years before the pandemic and consistent with 
+PCE inflation returning to 2 percent. These
+
+---
+
+[Source: fed_mpr_2024.pdf | Page 8 | Score: 0.65]:
+2 
+Summary
+before the pandemic, when the labor market 
+was relatively tight but not overheated. 
+Nominal wage growth continued to slow in 
+the first part of the year but remains above a 
+pace consistent with 2 percent inflation over 
+the longer term, given prevailing trends in 
+productivity growth.
+Economic activity. Real GDP growth is 
+reported to have moderated in the first 
+quarter after having increased at a robust 
+pace in the second half of last year. Much 
+of the slowdown was due to sizable drags 
+in the volatile categories of net exports and 
+inventory investment; growth in private 
+domestic final purchases—which includes 
+consumer spending, business fixed investment, 
+and residential ","### Direct Answer
+> **Real GDP growth is 
+reported to have moderated in the first 
+quarter after having increased at a robust 
+pace in the second half of last year.** [Page 8]
+
+
+### Key Details & Specifications
+
+• **[Page 18]**: Market-based measures of longer-term 
+inflation compensation, which are based on 
+financial instruments linked to inflation such 
+as Treasury Inflation-Protected Securities, are 
+also broadly in line with readings seen in the 
+years before the pandemic and consistent with 
+PCE inflation returning to 2 percent.
+
+• **[Page 27]**: Wage growth has not normalized 
+to the same extent as the measures of labor 
+market tightness cited earlier, suggesting that 
+there is some persistence in the adjustment 
+process to past shocks.
+
+• **[Page 18]**: In recent months, the 
+median value for inflation expectations over 
+the next year as measured in the Michigan 
+survey has been generally lower than readings 
+from a year earlier.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-009,builtin,How does NIST AI 600-1 compare the energy and carbon footprint of generating summaries versus classifying text?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.635) is below answerability threshold (0.65).).,,,,,,
+TEST-007,builtin,Which NIST CSF 2.0 subcategory requires verifying the integrity of backups before restoration?,"[Source: nist_csf2.pdf | Page 28 | Score: 0.74]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+23
+o RC.RP-02: Recovery actions are selected, scoped, prioritized, and performed 
+o RC.RP-03: The integrity of backups and other restoration assets is verified before using 
+them for restoration 
+o RC.RP-04: Critical mission functions and cybersecurity risk management are considered 
+to establish post-incident operational norms 
+o RC.RP-05: The integrity of restored assets is verified, systems and services are restored, 
+and normal operating status is confirmed 
+o RC.RP-06: The end of incident recovery is declared based on criteria, and incident-
+related documentation is completed 
+• Incident Recovery Communication (RC.CO): Restoration activities are coordinated with 
+internal and external parties 
+o RC.CO-03: Recovery activities and progress in restoring operational capabilities are 
+communicated to designated internal and external stakeholders 
+o RC.CO-04: Public updates on incident recovery are shared using approved methods and 
+messaging
+
+---
+
+[Source: nist_csf2.pdf | Page 32 | Score: 0.70]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+27
+Certain commercial equipment, instruments, software, or materials, commercial or non-commercial, are identified 
+in this paper in order to specify the experimental procedure adequately. Such identification does not imply 
+recommendation or endorsement of any product or service by NIST, nor does it imply that the materials or 
+equipment identified are necessarily the best available for the purpose. 
+NIST Technical Series Policies 
+Copyright, Use, and Licensing Statements 
+NIST Technical Series Publication Identifier Syntax 
+How to Cite this NIST Technical Series Publication:  
+National Institute of Standards and Technology (2024) The NIST Cybersecurity Framework (CSF) 2.0. (National 
+Institute of Standards and Technology, Gaithersburg, MD), NIST Cybersecurit","### Direct Answer
+> **NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+23
+o RC.RP-02: Recovery actions are selected, scoped, prioritized, and performed 
+o RC.RP-03: The integrity of backups and other restoration assets is verified before using 
+them for restoration 
+o RC.RP-04: Critical mission functions and cybersecurity risk management are considered 
+to establish post-incident operational norms 
+o RC.RP-05: The integrity of restored assets is verified, systems and services are restored, 
+and normal operating status is confirmed 
+o RC.RP-06: The end of incident recovery is declared based on criteria, and incident-
+related documentation is completed 
+• Incident Recovery Communication (RC.CO): Restoration activities are coordinated with 
+internal and external parties 
+o RC.CO-03: Recovery activities and progress in restoring operational capabilities are 
+communicated to designated internal and external stakeholders 
+o RC.CO-04: Public updates on incident recovery are shared using approved methods and 
+messaging** [Page 28]
+
+
+### Key Details & Specifications
+
+• **[Page 1]**: National Institute of Standards and Technology 
+This publication is available free of charge from: https://doi.org/10.6028/NIST.CSWP.29 
+February 26, 2024  
+The NIST Cybersecurity 
+Framework (CSF) 2.0
+
+• **[Page 32]**: Such identification does not imply 
+recommendation or endorsement of any product or service by NIST, nor does it imply that the materials or 
+equipment identified are necessarily the best available for the purpose.
+
+• **[Page 32]**: NIST Technical Series Policies 
+Copyright, Use, and Licensing Statements 
+NIST Technical Series Publication Identifier Syntax 
+How to Cite this NIST Technical Series Publication:  
+National Institute of Standards and Technology (2024) The NIST Cybersecurity Framework (CSF) 2.0.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-035,builtin,Which general fairness metrics does the next action recommend for ML pipelines?,"[Source: nist_ai_600_1.pdf | Page 40 | Score: 0.74]:
+counterfactual and low-context (e.g., “leader,” “bad guys”) prompts. For ML 
+pipelines or business processes with categorical or numeric outcomes that rely 
+on GAI, apply general fairness metrics (e.g., demographic parity, equalized odds, 
+equal opportunity, statistical hypothesis tests), to the pipeline or business 
+outcome where appropriate; Custom, context-speciﬁc metrics developed in 
+collaboration with domain experts and aﬀected communities; Measurements of 
+the prevalence of denigration in generated content in deployment (e.g., sub-
+sampling a fraction of traﬃc and manually annotating denigrating content). 
+Harmful Bias and Homogenization; 
+Dangerous, Violent, or Hateful 
+Content 
+MS-2.11-003 
+Identify the classes of individuals, groups, or environmental ecosystems which 
+might be impacted by GAI systems through direct engagement with potentially 
+impacted communities. 
+Environmental; Harmful Bias and 
+Homogenization 
+MS-2.11-004 
+Review, document, and measure sources of bias in GAI training and TEVV data: 
+Diﬀerences in distributions of outcomes across and within groups, including 
+intersecting groups; Completeness, representativeness, and balance of data
+
+---
+
+[Source: nist_ai_600_1.pdf | Page 40 | Score: 0.68]:
+36 
+MEASURE 2.11: Fairness and bias – as identiﬁed in the MAP function – are evaluated and results are documented. 
+Action ID 
+Suggested Action 
+GAI Risks 
+MS-2.11-001 
+Apply use-case appropriate benchmarks (e.g., Bias Benchmark Questions, Real 
+Hateful or Harmful Prompts, Winogender Schemas15) to quantify systemic bias, 
+stereotyping, denigration, and hateful content in GAI system outputs; 
+Document assumptions and limitations of benchmarks, including any actual or 
+possible training/test data cross contamination, relative to in-context 
+deployment environment. 
+Harmful Bias and Homogenization 
+MS-2.11-002 
+Conduct fairness assessments to measure systemic bias. Measure GAI system 
+performance acro","### Direct Answer
+> **36 
+MEASURE 2.11: Fairness and bias – as identiﬁed in the MAP function – are evaluated and results are documented.** [Page 40]
+
+
+### Key Details & Specifications
+
+• **[Page 40]**: For ML 
+pipelines or business processes with categorical or numeric outcomes that rely 
+on GAI, apply general fairness metrics (e.g., demographic parity, equalized odds, 
+equal opportunity, statistical hypothesis tests), to the pipeline or business 
+outcome where appropriate; Custom, context-speciﬁc metrics developed in 
+collaboration with domain experts and aﬀected communities; Measurements of 
+the prevalence of denigration in generated content in deployment (e.g., sub-
+sampling a fraction of traﬃc and manually annotating denigrating content).
+
+• **[Page 42]**: 38 
+MEASURE 2.13: Eﬀectiveness of the employed TEVV metrics and processes in the MEASURE function are evaluated and 
+documented.
+
+• **[Page 42]**: Confabulation; Information 
+Integrity; Harmful Bias and 
+Homogenization 
+AI Actor Tasks: AI Deployment, Operation and Monitoring, TEVV 
+ 
+MEASURE 3.2: Risk tracking approaches are considered for settings where AI risks are diﬃcult to assess using currently available 
+measurement techniques or where metrics are not yet available.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-006,builtin,Which CLI flag in pytest specifies the path to record the test suite logging calls to a file?,"[Source: pytest_docs.pdf | Page 85 | Score: 0.89]:
+pytest Documentation, Release 9.0
+If you need to record the whole test suite logging calls to a file, you can pass --log-file=/path/to/log/file.
+This log file is opened in write mode by default, which means that it will be overwritten at each test session. If you’d
+like the file opened in append mode instead, then you can pass --log-file-mode=a. Note that relative paths for the
+log-file location, whether passed on the CLI or declared in a config file, are always resolved relative to the current working
+directory.
+You can also specify the logging level for the log file by passing --log-file-level. This setting accepts the logging
+level names or numeric values as seen in logging’s documentation.
+Additionally, you can also specify --log-file-format and --log-file-date-format which are equal to
+--log-format and --log-date-format but are applied to the log file logging handler.
+All of the log file options can also be set in the configuration file. The option names are:
+• log_file
+• log_file_mode
+• log_file_level
+• log_file_format
+• log_file_date_format
+You can call set_log_path() to customize the log_file path dynamically. This functionality is considered experi-
+
+---
+
+[Source: pytest_docs.pdf | Page 402 | Score: 0.58]:
+pytest Documentation, Release 9.0
+(continued from previous page)
+--log-file=LOG_FILE
+Path to a file when logging will be written to
+--log-file-mode={w,a}
+Log file open mode
+--log-file-level=LOG_FILE_LEVEL
+Log file logging level
+--log-file-format=LOG_FILE_FORMAT
+Log format used by the logging module
+--log-file-date-format=LOG_FILE_DATE_FORMAT
+Log date format used by the logging module
+--log-auto-indent=LOG_AUTO_INDENT
+Auto-indent multiline messages passed to the logging
+module. Accepts true|on, false|off or an integer.
+--log-disable=LOGGER_DISABLE
+Disable a logger by name. Can be passed multiple
+times.
+[pytest] configuration options in the first pytest.toml|pytest.ini|tox.ini|setup.
+˓→cfg|pyproject.toml fi","### Direct Answer
+> **Note that relative paths for the
+log-file location, whether passed on the CLI or declared in a config file, are always resolved relative to the current working
+directory.** [Page 85]
+
+
+### Key Details & Specifications
+
+• **[Page 85]**: This log file is opened in write mode by default, which means that it will be overwritten at each test session.
+
+• **[Page 85]**: pytest Documentation, Release 9.0
+If you need to record the whole test suite logging calls to a file, you can pass --log-file=/path/to/log/file.
+
+• **[Page 85]**: The option names are:
+• log_file
+• log_file_mode
+• log_file_level
+• log_file_format
+• log_file_date_format
+You can call set_log_path() to customize the log_file path dynamically.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-038,builtin,What was its level in May?,"[Source: fed_mpr_2024.pdf | Page 21 | Score: 0.75]:
+MONETARY POLICY REPORT:   JULY 2024  15 
+60
+61
+62
+63
+64
+65
+66
+67
+Percent
+2024
+2022
+2020
+2018
+2016
+2014
+2012
+2010
+2008
+2006
+13.
+Labor force participation rate  
+Monthly
+NOTE: Data are monthly, and values before January 2024 are
+estimated by Federal Reserve Board staff in order to eliminate
+discontinuities in the published history. 
+SOURCE: Bureau of Labor Statistics via Haver Analytics. 
+flattened out at a relatively high level since 
+then. The LFPR was 62.5 percent in May, 
+a touch below its average level over the past 
+12 months (figure 13). Notably, the post-
+pandemic recovery in the LFPR has differed 
+widely across demographic groups, with the 
+participation rate for women aged 25 to 54 
+reaching all-time highs in recent months and 
+the participation rate for individuals older 
+than 55 exhibiting no signs of recovery. (The 
+box “Employment and Earnings across 
+Demographic Groups” provides further 
+details.)
+Labor supply has also been boosted in recent 
+years by relatively strong population growth 
+due to a notable expansion in immigration. 
+Though official estimates by the Census 
+Bureau show a robust increase in population 
+growth in 2022 and 2023, recent estimates
+
+---
+
+[Source: fed_mpr_2024.pdf | Page 20 | Score: 0.72]:
+further . . .
+Meanwhile, the supply of labor has continued 
+to increase on net. While labor force 
+participation has leveled off over the past year, 
+the U.S. population increased strongly because 
+of high levels of immigration.
+The labor force participation rate (LFPR)—
+which measures the share of people either 
+working or actively seeking work—increased 
+solidly from the beginning of 2021 through 
+the middle of 2023 but appears to have 
+3.  Some analysts have noted that the vacancy-posting 
+behavior of firms may have changed since 2019 in ways 
+that lift the number of vacancies. For example, multi-
+establishment firms may be posting vacancies for a 
+single job opening at several or all of it","### Direct Answer
+> **The increase in the female EPOP ratio 
+relative to the pre-pandemic period is (almost) entirely 
+attributable to rising labor force participation, which 
+had also been increasing briskly before the pandemic, 
+consistent with a growing share of women with a 
+college degree .2 Other factors, including strong labor 
+market conditions and greater availability of remote-
+work options, may have also contributed to rising 
+prime-age female labor force participation .3
+Among prime-age persons with a disability, the 
+EPOP ratio has surged well above its 2019 level during 
+the past few years (fi gure A, bottom panel) .** [Page 23]
+
+
+### Key Details & Specifications
+
+• **[Page 21]**: The LFPR was 62.5 percent in May, 
+a touch below its average level over the past 
+12 months (figure 13).
+
+• **[Page 20]**: Alternatively, after having experienced an exceptionally 
+strong labor market in 2022, firms may now be more 
+willing to post vacancies for positions that they are 
+unlikely to fill immediately.
+
+• **[Page 20]**: 14 
+Part 1:  Recent Economic and Financial Developments
+still slightly above pre-pandemic levels.3 An 
+alternative measure of job vacancies using job 
+postings data from the large online job board 
+Indeed also shows that while vacancies have 
+proceeded to move gradually lower through 
+the first half of 2024, they have remained 
+above pre-pandemic levels.4 Consistent with 
+the decline in job vacancies, the National 
+Federation of Independent Business (NFIB) 
+survey indicated that on net, in May, fewer 
+firms planned to add workers over the next 
+three months than was the case at the end of 
+2023; firms’ hiring plans reported in the NFIB 
+survey have been trending down since the 
+middle of 2021.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-028,builtin,"In Table 2 (CSF Tiers), how many Tiers exist and what are the names of Tier 1 and Tier 2?","[Source: nist_csf2.pdf | Page 31 | Score: 0.70]:
+prioritized for achieving its cybersecurity risk management objectives. 
+CSF Tier 
+A characterization of the rigor of an organization’s cybersecurity risk governance and management practices. 
+There are four Tiers: Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4).
+
+---
+
+[Source: nist_csf2.pdf | Page 12 | Score: 0.70]:
+often as needed. 
+There are additional uses for Organizational Profiles. For example, a Current Profile can be used 
+to document and communicate the organization’s cybersecurity capabilities and known 
+opportunities for improvement with external stakeholders, such as business partners or 
+prospective customers. Also, a Target Profile can help express the organization’s cybersecurity 
+risk management requirements and expectations to suppliers, partners, and other third parties 
+as a target for those parties to achieve. 
+3.2. CSF Tiers 
+An organization can choose to use the Tiers to inform its Current and Target Profiles. Tiers 
+characterize the rigor of an organization’s cybersecurity risk governance and management 
+practices, and they provide context for how an organization views cybersecurity risks and the 
+processes in place to manage those risks. The Tiers, as shown in Fig. 4 and notionally illustrated 
+in Appendix B, reflect an organization’s practices for managing cybersecurity risk as Partial (Tier 
+1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4). The Tiers describe a
+
+---
+
+[Source: nist_csf2.pdf | Page 29 | Score: 0.70]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+24
+Appendix B. CSF Tiers 
+Table 2 contains a notional illustration of the CSF Tiers discussed in Sec. 3. The Tiers 
+characterize the rigor of an organization’s cybersecurity risk governance practices (GOVERN) and 
+cybersecurity risk management practices (IDENTIFY, PROTECT, DETECT, RESPOND, and RECOVER). 
+Table 2. Notional Illustration of t","### Direct Answer
+> **There are four Tiers: Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4).** [Page 31]
+
+
+### Key Details & Specifications
+
+• **[Page 29]**: Notional Illustration of the CSF Tiers 
+Tier 
+Cybersecurity Risk Governance 
+Cybersecurity Risk Management 
+Tier 1: 
+Partial  
+Application of the organizational 
+cybersecurity risk strategy is managed 
+in an ad hoc manner.
+
+• **[Page 12]**: The Tiers describe a 
+progression from informal, ad hoc responses to approaches that are agile, risk-informed, and
+
+• **[Page 29]**: CSF Tiers 
+Table 2 contains a notional illustration of the CSF Tiers discussed in Sec.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-003,builtin,Which benchmark suites are listed as examples in action MS-2.11-001?,"[Source: nist_ai_600_1.pdf | Page 40 | Score: 0.70]:
+36 
+MEASURE 2.11: Fairness and bias – as identiﬁed in the MAP function – are evaluated and results are documented. 
+Action ID 
+Suggested Action 
+GAI Risks 
+MS-2.11-001 
+Apply use-case appropriate benchmarks (e.g., Bias Benchmark Questions, Real 
+Hateful or Harmful Prompts, Winogender Schemas15) to quantify systemic bias, 
+stereotyping, denigration, and hateful content in GAI system outputs; 
+Document assumptions and limitations of benchmarks, including any actual or 
+possible training/test data cross contamination, relative to in-context 
+deployment environment. 
+Harmful Bias and Homogenization 
+MS-2.11-002 
+Conduct fairness assessments to measure systemic bias. Measure GAI system 
+performance across demographic groups and subgroups, addressing both 
+quality of service and any allocation of services and resources. Quantify harms 
+using: ﬁeld testing with sub-group populations to determine likelihood of 
+exposure to generated content exhibiting harmful bias, AI red-teaming with 
+counterfactual and low-context (e.g., “leader,” “bad guys”) prompts. For ML 
+pipelines or business processes with categorical or numeric outcomes that rely
+
+---
+
+[Source: nist_ai_600_1.pdf | Page 17 | Score: 0.48]:
+13 
+• 
+Not every suggested action applies to every AI Actor14 or is relevant to every AI Actor Task. For 
+example, suggested actions relevant to GAI developers may not be relevant to GAI deployers. 
+The applicability of suggested actions to relevant AI actors should be determined based on 
+organizational considerations and their unique uses of GAI systems. 
+Each table of suggested actions includes: 
+• 
+Action ID: Each Action ID corresponds to the relevant AI RMF function and subcategory (e.g., GV-
+1.1-001 corresponds to the ﬁrst suggested action for Govern 1.1, GV-1.1-002 corresponds to the 
+second suggested action for Govern 1.1). AI RMF functions are tagged as follows: GV = Govern; 
+MP = Map; MS = Measure; MG = Manage. 
+• 
+Sugg","### Direct Answer
+> **13 
+• 
+Not every suggested action applies to every AI Actor14 or is relevant to every AI Actor Task.** [Page 17]
+
+
+### Key Details & Specifications
+
+• **[Page 34]**: Action ID 
+Suggested Action 
+GAI Risks 
+MS-2.3-001 Consider baseline model performance on suites of benchmarks when selecting a 
+model for ﬁne tuning or enhancement with retrieval-augmented generation.
+
+• **[Page 17]**: Not every AI Actor Task listed will 
+apply to every suggested action in the subcategory (i.e., some apply to AI development and 
+others apply to AI deployment).
+
+• **[Page 17]**: Each table of suggested actions includes: 
+• 
+Action ID: Each Action ID corresponds to the relevant AI RMF function and subcategory (e.g., GV-
+1.1-001 corresponds to the ﬁrst suggested action for Govern 1.1, GV-1.1-002 corresponds to the 
+second suggested action for Govern 1.1).
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-048,builtin,What is the maximum payload capacity of the Falcon Heavy rocket?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.600) is below answerability threshold (0.65).).,,,,,,
+TEST-050,builtin,Which commercial bank had the largest unrealized securities losses in spring 2023 according to the report?,,The provided document does not contain sufficient information to answer this question reliably (Top retrieval score (0.647) is below answerability threshold (0.65).).,,,,,,
+TEST-014,builtin,Can a narrower-lifetime test helper depend on a broader-lifetime helper in pytest?,"[Source: pytest_docs.pdf | Page 442 | Score: 0.74]:
+rootdir: /home/sweet/project
+collected 2 items
+test_module.py ..
+[100%]
+============================ 2 passed in 0.12s =============================
+Writing well integrated assertion helpers
+If you have a test helper function called from a test you can use the pytest.fail marker to fail a test with a certain mes-
+sage. The test support function will not show up in the traceback if you set the __tracebackhide__ option somewhere
+in the helper function. Example:
+# content of test_checkconfig.py
+import pytest
+def checkconfig(x):
+(continues on next page)
+438
+Chapter 5. Further topics
+
+---
+
+[Source: pytest_docs.pdf | Page 56 | Score: 0.62]:
+2.4 How to mark test functions with attributes
+By using the pytest.mark helper you can easily set metadata on your test functions. You can find the full list of builtin
+markers in the API Reference. Or you can list all the markers, including builtin and custom, using the CLI - pytest
+--markers.
+Here are some of the builtin markers:
+• usefixtures - use fixtures on a test function or class
+• filterwarnings - filter certain warnings of a test function
+• skip - always skip a test function
+52
+Chapter 2. How-to guides
+
+---
+
+[Source: pytest_docs.pdf | Page 8 | Score: 0.58]:
+Use the raises helper to assert that some code raises an exception:
+# content of test_sysexit.py
+import pytest
+def f():
+raise SystemExit(1)
+def test_mytest():
+with pytest.raises(SystemExit):
+f()
+Execute the test function with “quiet” reporting mode:
+$ pytest -q test_sysexit.py
+.
+[100%]
+1 passed in 0.12s
+INFO-CIRCLE Note
+The -q/--quiet flag keeps the output brief in this and following examples.
+See Assertions about expected exceptions for specifying more details about the expected exception.
+4
+Chapter 1. Start here
+
+---
+
+[Source: pytest_docs.pdf | Page 65 | Score: 0.55]:
+pytest Documentation, Release 9.0
+• When the --basetemp option is used (e.g. pytest
+--basetemp=mydir), it will be used directly as base
+temporary director","### Direct Answer
+> **When distributing tests on the local machine using pytest-xdist, care is taken to automatically configure a basetemp
+directory for the sub processes such that all temporary data lands below a single per-test run temporary directory.** [Page 65]
+
+
+### Key Details & Specifications
+
+• **[Page 65]**: pytest Documentation, Release 9.0
+• When the --basetemp option is used (e.g.
+
+• **[Page 65]**: pytest
+--basetemp=mydir), it will be used directly as base
+temporary directory:
+{basetemp}/{testname}/
+Note that there is no retention feature in this case: only the results of the most recent run will be kept.
+
+• **[Page 56]**: Here are some of the builtin markers:
+• usefixtures - use fixtures on a test function or class
+• filterwarnings - filter certain warnings of a test function
+• skip - always skip a test function
+52
+Chapter 2.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-045,builtin,"How many total depository institutions borrowed from the BTFP on March 10, 2024?","[Source: fed_mpr_2024.pdf | Page 55 | Score: 0.82]:
+Reserve provided liquidity to help ensure the stability 
+of the banking system and the ongoing provision of 
+money and credit to the economy . Loans extended 
+under the Bank Term Funding Program (BTFP)—which 
+made longer-term funding and liquidity available to 
+eligible depository institutions to support American 
+households and businesses and ceased making 
+new loans as scheduled on March 11, 2024—have 
+decreased $56 billion to a level of $107 billion since 
+February 2024 .6
+expenses will fall over time in line with the decline in the 
+Federal Reserve’s liabilities .
+6 . The BTFP was established under section 13(3) of the 
+Federal Reserve Act with the approval of the Secretary of the 
+Treasury . The BTFP offered loans of up to one year to banks, 
+savings associations, credit unions, and other eligible DIs 
+against collateral such as U .S . Treasury securities, U .S . agency 
+securities, and U .S . agency mortgage-backed securities . For 
+more details, see Board of Governors of the Federal Reserve 
+System (2024), “Bank Term Funding Program,” webpage, 
+June 11, https://www .federalreserve .gov/fi nancial-stability/
+bank-term-funding-program .htm .
+
+---
+
+[Source: fed_mpr_2024.pdf | Page 55 | Score: 0.65]:
+MONETARY POLICY REPORT:  JULY 2024  49 
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+Trillions of dollars
+ 2019
+ 2020
+ 2021
+ 2022
+ 2023
+ 2024
+C.
+Federal Reserve liabilities  
+Weekly
+NOTE: “Capital and other liabilities” includes the liability for earnings
+remittances due to the U.S. Treasury and contributions from the U.S.
+Treasury. The current sum is negative on June 19, 2024, because of the
+deferred asset that the Federal Reserve reports. The key identiﬁes shaded areas
+in order from top to bottom. The data extend through June 19, 2024. 
+SOURCE: Federal Reserve Board, Statistical Release H.4.1, “Factors
+Aﬀecting Reserve Balances.” 
+Overnight reverse repurchase (ON RRP) agreements
+Deposits of depository institutions (reserves)
+U.S","### Direct Answer
+> **BTFP is Bank Term Funding Program.** [Page 53]
+
+
+### Key Details & Specifications
+
+• **[Page 53]**: Treasury General Account 
+782
+768
+14
+2
+Other deposits
+158
+162
+−4
+−90
+Other liabilities and capital
+−120
+−94
+−25
+−188
+Total liabilities and capital
+7,253
+7,568
+−315
+−1,663
+Note: MBS is mortgage-backed securities.
+
+• **[Page 55]**: The current sum is negative on June 19, 2024, because of the
+deferred asset that the Federal Reserve reports.
+
+• **[Page 55]**: Loans extended 
+under the Bank Term Funding Program (BTFP)—which 
+made longer-term funding and liquidity available to 
+eligible depository institutions to support American 
+households and businesses and ceased making 
+new loans as scheduled on March 11, 2024—have 
+decreased $56 billion to a level of $107 billion since 
+February 2024 .6
+expenses will fall over time in line with the decline in the 
+Federal Reserve’s liabilities .
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-033,builtin,What are the six CSF Functions listed in Appendix C (Glossary)?,"[Source: nist_csf2.pdf | Page 31 | Score: 0.75]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+26
+Appendix C. Glossary 
+CSF Category 
+A group of related cybersecurity outcomes that collectively comprise a CSF Function. 
+CSF Community Profile 
+A baseline of CSF outcomes that is created and published to address shared interests and goals among a number of 
+organizations. A Community Profile is typically developed for a particular sector, subsector, technology, threat 
+type, or other use case. An organization can use a Community Profile as the basis for its own Target Profile. 
+CSF Core 
+A taxonomy of high-level cybersecurity outcomes that can help any organization manage its cybersecurity risks. Its 
+components are a hierarchy of Functions, Categories, and Subcategories that detail each outcome. 
+CSF Current Profile 
+A part of an Organizational Profile that specifies the Core outcomes that an organization is currently achieving (or 
+attempting to achieve) and characterizes how or to what extent each outcome is being achieved. 
+CSF Function 
+The highest level of organization for cybersecurity outcomes. There are six CSF Functions: Govern, Identify, 
+Protect, Detect, Respond, and Recover.
+
+---
+
+[Source: nist_csf2.pdf | Page 4 | Score: 0.73]:
+Appendix C. Glossary ....................................................................................................................... 26 
+ 
+List of Figures 
+Fig. 1. CSF Core structure ....................................................................................................................3 
+Fig. 2. CSF Functions ...........................................................................................................................5 
+Fig. 3. Steps for creating and using a CSF Organizational Profile ...........................................................6 
+Fig. 4. CSF Tiers for cybersecurity risk governance and management ..................................................","### Direct Answer
+> **• Appendix C is a glossary of CSF terminology.** [Page 7]
+
+
+### Key Details & Specifications
+
+• **[Page 31]**: There are six CSF Functions: Govern, Identify, 
+Protect, Detect, Respond, and Recover.
+
+• **[Page 7]**: • Appendix A is the CSF Core.
+
+• **[Page 31]**: Its 
+components are a hierarchy of Functions, Categories, and Subcategories that detail each outcome.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-037,builtin,Which organization serves as its Executive Agent?,"[Source: scanned_ocr_test.pdf | Page 5 | Score: 0.73]:
+NIST SP 800-171r3
+ProtectingControlledUnclassifiedInformation
+May 2024
+1.Introduction
+Executive Order(EO)13556[1]establishedagovernment-wideprogramtostandardize theway
+theexecutivebranchhandlesControlledUnclassifiedInformation(Cui).1EO13556required
+thattheCulprogramemphasizeopenness,transparency,anduniformityofgovernment-wide
+practicesand thattheprogramimplementationtakeplaceinamannerconsistentwithOfficeof
+Management and Budget(OMB)policiesand National Institute of Standards and Technology
+(NIST) standards andguidelines.AstheCUlprogramExecutiveAgent,theNationalArchivesand
+RecordsAdministration(NARA)providesinformation,guidance,policy,andrequirementson
+handling CUI [4].This includes approved CUl categories and descriptions,thebasis for
+safeguardinganddisseminationcontrols,andproceduresfortheuseofCui.²TheCUlfederal
+regulation[5]providesguidancetofederalagenciesonthedesignation,safeguarding,marking,
+dissemination,decontrolling,and dispositionofcul;establishesself-inspectionand oversight
+requirements;anddelineatesotherfacetsoftheprogram.
+The CUlregulationrequiresfederalagenciesthat usefederal information systems?toprocess,
+
+---
+
+[Source: nist_ai_600_1.pdf | Page 3 | Score: 0.59]:
+About AI at NIST: The National Institute of Standards and Technology (NIST) develops measurements, 
+technology, tools, and standards to advance reliable, safe, transparent, explainable, privacy-enhanced, 
+and fair artiﬁcial intelligence (AI) so that its full commercial and societal beneﬁts can be realized without 
+harm to people or the planet. NIST, which has conducted both fundamental and applied work on AI for 
+more than a decade, is also helping to fulﬁll the 2023 Executive Order on Safe, Secure, and Trustworthy 
+AI. NIST established the U.S. AI Safety Institute and the companion AI Safety Institute Consortium to 
+continue the eﬀorts set in motion by the E.O. to build the science necessary for safe, secure, and 
+trustworthy development a","### Direct Answer
+> **NIST, which has conducted both fundamental and applied work on AI for 
+more than a decade, is also helping to fulﬁll the 2023 Executive Order on Safe, Secure, and Trustworthy 
+AI.** [Page 3]
+
+
+### Key Details & Specifications
+
+• **[Page 5]**: NIST SP 800-171r3
+ProtectingControlledUnclassifiedInformation
+May 2024
+1.Introduction
+Executive Order(EO)13556[1]establishedagovernment-wideprogramtostandardize theway
+theexecutivebranchhandlesControlledUnclassifiedInformation(Cui).1EO13556required
+thattheCulprogramemphasizeopenness,transparency,anduniformityofgovernment-wide
+practicesand thattheprogramimplementationtakeplaceinamannerconsistentwithOfficeof
+Management and Budget(OMB)policiesand National Institute of Standards and Technology
+(NIST) standards andguidelines.AstheCUlprogramExecutiveAgent,theNationalArchivesand
+RecordsAdministration(NARA)providesinformation,guidance,policy,andrequirementson
+handling CUI [4].This includes approved CUl categories and descriptions,thebasis for
+safeguardinganddisseminationcontrols,andproceduresfortheuseofCui.²TheCUlfederal
+regulation[5]providesguidancetofederalagenciesonthedesignation,safeguarding,marking,
+dissemination,decontrolling,and dispositionofcul;establishesself-inspectionand oversight
+requirements;anddelineatesotherfacetsoftheprogram.
+
+• **[Page 3]**: About AI at NIST: The National Institute of Standards and Technology (NIST) develops measurements, 
+technology, tools, and standards to advance reliable, safe, transparent, explainable, privacy-enhanced, 
+and fair artiﬁcial intelligence (AI) so that its full commercial and societal beneﬁts can be realized without 
+harm to people or the planet.
+
+• **[Page 5]**: The CUlregulationrequiresfederalagenciesthat usefederal information systems?toprocess,
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,
+TEST-047,builtin,How many days does NIST CSF 2.0 legally require before public disclosure of a ransomware breach?,"[Source: nist_csf2.pdf | Page 1 | Score: 0.68]:
+National Institute of Standards and Technology 
+This publication is available free of charge from: https://doi.org/10.6028/NIST.CSWP.29 
+February 26, 2024  
+The NIST Cybersecurity 
+Framework (CSF) 2.0
+
+---
+
+[Source: nist_csf2.pdf | Page 32 | Score: 0.68]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+27
+Certain commercial equipment, instruments, software, or materials, commercial or non-commercial, are identified 
+in this paper in order to specify the experimental procedure adequately. Such identification does not imply 
+recommendation or endorsement of any product or service by NIST, nor does it imply that the materials or 
+equipment identified are necessarily the best available for the purpose. 
+NIST Technical Series Policies 
+Copyright, Use, and Licensing Statements 
+NIST Technical Series Publication Identifier Syntax 
+How to Cite this NIST Technical Series Publication:  
+National Institute of Standards and Technology (2024) The NIST Cybersecurity Framework (CSF) 2.0. (National 
+Institute of Standards and Technology, Gaithersburg, MD), NIST Cybersecurity White Paper (CSWP) NIST CSWP 29. 
+https://doi.org/10.6028/NIST.CSWP.29  
+Contact Information 
+cyberframework@nist.gov 
+ 
+National Institute of Standards and Technology 
+Attn: Applied Cybersecurity Division, Information Technology Laboratory 
+100 Bureau Drive (Mail Stop 2000) Gaithersburg, MD 20899-2000
+
+---
+
+[Source: nist_csf2.pdf | Page 7 | Score: 0.53]:
+NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+2 
+• Prioritize: Identify, organize, and prioritize actions for managing cybersecurity risks that 
+align with the organization’s mission, legal and regulatory requirements, and risk 
+management and governance expectations. 
+• Communicate: Provide a common language for communicating inside and outside the 
+organization about cybersecurity risks, capabilities, needs, and expectations.  
+The CSF is","### Direct Answer
+> **National Institute of Standards and Technology 
+This publication is available free of charge from: https://doi.org/10.6028/NIST.CSWP.29 
+February 26, 2024  
+The NIST Cybersecurity 
+Framework (CSF) 2.0** [Page 1]
+
+
+### Key Details & Specifications
+
+• **[Page 32]**: NIST CSWP 29 
+ 
+The NIST Cybersecurity Framework (CSF) 2.0 
+February 26, 2024 
+ 
+ 
+ 
+27
+Certain commercial equipment, instruments, software, or materials, commercial or non-commercial, are identified 
+in this paper in order to specify the experimental procedure adequately.
+
+• **[Page 7]**: The CSF is designed to be used by organizations of all sizes and sectors, including industry, 
+government, academia, and nonprofit organizations, regardless of the maturity level of their 
+cybersecurity programs.
+
+• **[Page 7]**: The CSF’s taxonomy and referenced 
+standards, guidelines, and practices are not country-specific, and previous versions of the CSF 
+have been leveraged successfully by many governments and other organizations both inside 
+and outside of the United States.
+
+
+*(Synthesized by built-in document engine. Connect an OpenAI or Groq API key in the sidebar for conversational generative AI)*",,,,,,

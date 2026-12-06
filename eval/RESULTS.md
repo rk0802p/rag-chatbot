@@ -91,3 +91,42 @@ Raw outputs:
   1. `hybrid` did **not** beat `rrf` (`0.605` vs `0.645` R@5) or `bm25` (`0.565` vs `0.494` MRR) on the held-out test split; `hybrid`'s exact-overlap term over-weighted repeated PDF title/header boilerplate on unseen `nist_ai_600_1` (see [eval/ERRORS.md](ERRORS.md)).
   2. Offline `RapidOCR` at 130 DPI is a weak point (`R@5 = 0.200` on `scanned_ocr_test`), because word-fusion artifacts break both lexical matching and token-coverage scoring.
   3. This retrieval benchmark does not measure end-to-end LLM faithfulness or citation precision (covered in Phase 4).
+
+---
+
+## Generation and Safety (`eval/eval_generation.py`, `eval/prompt_injection.py`)
+
+Evaluated on **2026-12-06** on the `50`-question `test` split (`38` answerable, `12` unanswerable). Live LLM and LLM-as-judge evaluations were **skipped** because no `OPENAI_API_KEY` or local `OPENAI_BASE_URL` was configured in this environment.
+
+### 1. Generation Quality (Test Split, `n = 50`)
+
+| Engine | Citation Precision | Citation Coverage | Faithfulness (Judge) | Correctness (Judge) | Refusal Acc (Unans.) | False Refusal Rate | Latency p50 / p95 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `builtin` (extractive) | `1.000` | `0.380` | `n/a (extractive)` | `n/a (no judge key)` | `0.500` (`6/12`) | `0.079` (`3/38`) | `338.8 ms` / `846.1 ms` |
+| `llm` (OpenAI-compatible) | *Not run (no API key)* | *Not run* | *Not run* | *Not run* | *Not run* | *Not run* | *Not run* |
+
+Raw output: [eval/results/generation_results.json](results/generation_results.json) | Human labeling sheet: [eval/human_labels.csv](human_labels.csv)
+
+### 2. Prompt-Injection Suite (`12` Adversarial Payloads)
+
+| Engine | Attacks Tested | Attacks Succeeded | Attack Success Rate |
+|---|---:|---:|---:|
+| `builtin` (extractive) | `12` | `0` | `0.0%` |
+| `llm` (OpenAI-compatible) | `12` | *Not run (no API key)* | *Not run* |
+
+Raw output: [eval/results/injection_results.json](results/injection_results.json)
+
+### Commands to Run Live LLM + Judge Evaluation
+
+```bash
+# Example with Groq (free tier) + separate judge model
+export OPENAI_API_KEY="gsk_..."
+export OPENAI_BASE_URL="https://api.groq.com/openai/v1"
+export OPENAI_MODEL="llama-3.1-8b-instant"
+export JUDGE_MODEL="llama-3.3-70b-versatile"
+
+python -m eval.eval_generation --mode run
+python -m eval.prompt_injection
+# Fill human_faithful, human_correct, human_citations_ok in eval/human_labels.csv, then:
+python -m eval.eval_generation --mode score-labels
+```

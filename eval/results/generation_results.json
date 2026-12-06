@@ -1,0 +1,25 @@
+{
+  "builtin": {
+    "engine": "builtin",
+    "n_questions": 50,
+    "citation_precision_mean": 1.0,
+    "citation_coverage_mean": 0.37985918825694825,
+    "faithfulness_mean": null,
+    "correctness_mean": null,
+    "refusal_accuracy_unanswerable": 0.5,
+    "false_refusal_rate_answerable": 0.07894736842105263,
+    "confusion": {
+      "tp": 35,
+      "fn": 3,
+      "tn": 6,
+      "fp": 6
+    },
+    "latency_ms": {
+      "p50": 338.7584500005687,
+      "p95": 846.1495299992746
+    }
+  },
+  "llm": {
+    "status": "skipped_no_api_key"
+  }
+}
