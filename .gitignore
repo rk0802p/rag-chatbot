@@ -4,9 +4,14 @@ __pycache__/
 *$py.class
 *.so
 .pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Environments & secrets
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 ENV/
@@ -15,12 +20,13 @@ ENV/
 *.pkl
 *.pickle
 
-# Dynamic vector stores and local indexes
+# Dynamic vector stores, local indexes, and LLM caches
 vector_store/
 collections/
 *.index
 *.meta.json
 faiss_index.pkl
+.llm_cache/
 
 # Temporary and log files
 *.tmp

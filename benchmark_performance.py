@@ -65,12 +65,12 @@ def run_benchmark():
     # Force reset
     EmbeddingManager._embedder = None
     t0 = time.perf_counter()
-    embedder = EmbeddingManager.get_embedder()
+    EmbeddingManager.get_embedder()
     cold_load_sec = time.perf_counter() - t0
     print(f"  Cold-Start Load Time: {cold_load_sec:.3f} s")
 
     t0 = time.perf_counter()
-    embedder = EmbeddingManager.get_embedder()
+    EmbeddingManager.get_embedder()
     warm_load_sec = time.perf_counter() - t0
     print(f"  Warm Singleton Access: {warm_load_sec * 1000:.3f} ms")
 

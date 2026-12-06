@@ -52,3 +52,18 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 15. **Deprecated `import fitz` API** across `backend.py`, `evaluate_rag.py`, `eval_golden_set.py`, `benchmark_performance.py`, and `tests/test_backend.py` (triggers `FutureWarning`).
 16. **False/unsupported README claims & committed legacy artifacts**: `faiss_db/index.pkl` is still committed despite claiming pickle removal; extensionless `img` (1280x628 JPEG) sits at repo root; no `LICENSE`; unpinned `requirements.txt` (`>=`) with stale README version claims; single-stage `Dockerfile` described as multi-stage; static badges not backed by CI; `BuiltinSynthesizer.metric_boost` tokens mirror the synthetic Nebula benchmark; `evaluate_rag.py` excludes `hybrid` mode and uses a vacuous `"ceo"/"founder"` string-absence refusal check.
 17. **Untracked `.github/` files from prior session**: `.github/workflows/keep-alive.yml` and `.github/scripts/keep_alive.py` are currently untracked in the working tree (unrelated to local portfolio scope; awaiting user decision).
+
+---
+
+## Phase 1 — Honest Repo & Config Consolidation (2026-12-06)
+
+### Actions Taken
+- **Centralized Configuration (`settings.py`)**: Created frozen `Settings` dataclass and `SETTINGS = load_settings()` as the single source of truth (`CHUNK_SIZE=800`, `CHUNK_OVERLAP=150`, `RAG_TOP_K=4`, `RAG_SIMILARITY_THRESHOLD=0.2`, `RAG_RETRIEVAL_MODE=hybrid`, `RAG_RRF_K=60`, `MAX_UPLOAD_SIZE_MB=25`, `OCR_DPI=130`). Wired `backend.py`, `frontend.py`, `evaluate_rag.py`, and `.env.example` to use `SETTINGS`.
+- **Legacy Cleanup**: Removed `faiss_db/` (including `index.pkl`) via `git rm -rf faiss_db`. Inspected extensionless `img` (1280x628 dark-mode UI screenshot) and moved it to `docs/social-preview.jpg`.
+- **Licensing, Ignores & Pinned Dependencies**: Added MIT `LICENSE`, expanded `.gitignore` (`.ruff_cache/`, `.coverage`, `.llm_cache/`, `.env.*`), and generated pinned `requirements.lock` (92 packages) via `uv pip compile requirements.txt -o requirements.lock --python-version 3.11`.
+- **README Honesty Fixes (`readme.md`)**: Removed unsupported `"zero hallucinated facts"` claim and static CI/metric badges; corrected Dockerfile description to single-stage; aligned Python badge and tech stack table to verified `3.11.9` and installed versions; labeled all Project Nebula numbers as synthetic author-written smoke tests.
+- **Linting (`pyproject.toml` + `ruff`)**: Added Ruff config and fixed all 19 lint errors (unused imports/variables, trailing whitespace).
+
+### Verification
+- `.venv\Scripts\ruff.exe check .`: `All checks passed!` (0 errors).
+- `.venv\Scripts\python.exe -m pytest -v`: `30 passed, 1 warning in 23.57s`.

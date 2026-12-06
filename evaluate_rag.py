@@ -9,7 +9,6 @@ Evaluates:
 5. Grounded Page Citation Verification (Live LLM if key configured, or deterministic IR metrics)
 """
 
-import os
 import sys
 
 # Ensure UTF-8 output on Windows consoles
@@ -17,8 +16,9 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 import fitz  # PyMuPDF
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
+from settings import SETTINGS
 from backend import (
     PDFProcessor,
     TextChunker,
@@ -313,9 +313,9 @@ def run_benchmark():
         }
     ]
 
-    print("[2/3] Executing Benchmark Queries & Measuring IR Metrics (Top-K=4, Threshold=0.20)...")
-    score_threshold = 0.20
-    top_k = 4
+    print(f"[2/3] Executing Benchmark Queries & Measuring IR Metrics (Top-K={SETTINGS.top_k}, Threshold={SETTINGS.similarity_threshold:.2f})...")
+    score_threshold = SETTINGS.similarity_threshold
+    top_k = SETTINGS.top_k
 
     reciprocal_ranks = []
     top1_hits = 0
