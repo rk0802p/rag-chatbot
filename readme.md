@@ -1,5 +1,6 @@
 # 📄 RAG BOT — Local-First Conversational PDF Assistant
 
+[![CI](https://github.com/rk0802p/rag-chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/rk0802p/rag-chatbot/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.11-blue.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![UI](https://img.shields.io/badge/UI-Streamlit-red.svg)]()
@@ -33,6 +34,15 @@ python -m venv .venv
 ```
 
 > **Bundled Sample PDFs:** See [samples/README.md](samples/README.md) for license & attribution details (`samples/ragas_paper.pdf` under **CC BY 4.0** by Es et al., EACL 2024; `samples/nist_csf2_excerpt.pdf` Public Domain).
+
+### 🛡️ CI & Quality Gates
+
+Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on `ubuntu-latest` (Python 3.11, zero API secrets required):
+- **Lint (`ruff check .`)**
+- **Tests & Coverage (`pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80`)**
+- **Offline Smoke Eval (`evaluate_rag.py` + `eval_golden_set.py` with `BuiltinSynthesizer`)**
+- **Docker Build (`docker build .` via Buildx)**
+- Optional `workflow_dispatch` job (`eval-corpus`) for `eval.fetch_corpus` + `eval.run_eval --mode quick`. Local pre-commit hooks are configured in [.pre-commit-config.yaml](.pre-commit-config.yaml).
 
 ---
 
