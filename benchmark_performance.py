@@ -9,7 +9,7 @@ import os
 import time
 import platform
 import statistics
-import fitz  # PyMuPDF
+import pymupdf
 import numpy as np
 
 from backend import (
@@ -32,7 +32,7 @@ def get_hardware_info():
 
 def generate_benchmark_pdf(num_pages: int) -> bytes:
     """Generates a synthetic PDF with standard technical paragraphs per page."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     for p in range(num_pages):
         page = doc.new_page()
         page.insert_text(
@@ -65,12 +65,12 @@ def run_benchmark():
     # Force reset
     EmbeddingManager._embedder = None
     t0 = time.perf_counter()
-    embedder = EmbeddingManager.get_embedder()
+    EmbeddingManager.get_embedder()
     cold_load_sec = time.perf_counter() - t0
     print(f"  Cold-Start Load Time: {cold_load_sec:.3f} s")
 
     t0 = time.perf_counter()
-    embedder = EmbeddingManager.get_embedder()
+    EmbeddingManager.get_embedder()
     warm_load_sec = time.perf_counter() - t0
     print(f"  Warm Singleton Access: {warm_load_sec * 1000:.3f} ms")
 

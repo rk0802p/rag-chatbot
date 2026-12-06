@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, "cleanup/**"]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Ruff Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ruff
+        run: pip install --no-cache-dir ruff
+      - name: Run ruff check
+        run: ruff check .
+
+  test:
+    name: Tests & Coverage (>=80%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache HuggingFace models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-${{ hashFiles('requirements.lock') }}
+      - name: Install CPU-only dependencies
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
+          pip install --no-cache-dir pytest-cov hypothesis
+      - name: Run pytest with coverage gate
+        run: pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-report=term-missing --cov-fail-under=80
+
+  smoke-eval:
+    name: Offline Smoke Eval
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache HuggingFace models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-${{ hashFiles('requirements.lock') }}
+      - name: Install CPU-only dependencies
+        run: pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
+      - name: Run offline synthetic IR & ablation checks
+        env:
+          OPENAI_API_KEY: ""
+          GROQ_API_KEY: ""
+          GEMINI_API_KEY: ""
+          NVIDIA_API_KEY: ""
+          OPENROUTER_API_KEY: ""
+        run: |
+          python evaluate_rag.py
+          python eval_golden_set.py
+
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  eval-corpus:
+    name: Real-Corpus Quick Regression (Manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache HuggingFace models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-${{ hashFiles('requirements.lock') }}
+      - name: Install CPU-only dependencies
+        run: pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
+      - name: Fetch real corpus and run quick dev gate
+        run: |
+          python -m eval.fetch_corpus
+          python -m eval.run_eval --mode quick
