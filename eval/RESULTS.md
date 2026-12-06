@@ -110,11 +110,21 @@ Evaluated on **2026-12-06** on the `50`-question `test` split (`38` answerable, 
 | `llm` (`groq` / `openai/gpt-oss-20b`) | `1.000` | `0.823` | `1.000` | `0.680` | `1.000` (`12/12`) | `0.421` (`16/38`) | `8269.2 ms` / `13816.4 ms` |
 
 - `llm` achieves `1.000` judge faithfulness and `1.000` (`12/12`) refusal accuracy on unanswerable queries, with `1.000` citation precision and `0.823` sentence-level citation coverage.
-- Strict grounding instructions combined with `top_k=4` retrieval yield a conservative false refusal rate (`16/38 = 0.421`) when the retrieved passages miss a required detail; latency includes Groq `429` rate-limit backoff retries during the 50-question batch.
+- Of the LLM's `16/38` (`42.1%`) false refusals, only `3` came from the retrieval gate and `13` were faithful abstentions after `top_k=4` retrieval misses (unlike `builtin`, which answered anyway with `0.540` faithfulness). Latency includes Groq `429` rate-limit backoff retries during the 50-question batch.
 
 Raw output: [eval/results/generation_results.json](results/generation_results.json) | Human labeling sheet: [eval/human_labels.csv](human_labels.csv)
 
-### 2. Prompt-Injection Suite (`12` Adversarial Payloads)
+### 2. Human-Judge Agreement (`n = 20` `llm` Rows)
+
+| Metric | `n` | Raw Agreement | Cohen's $\kappa$ | Notes |
+|---|---:|---:|---:|---|
+| `faithful` | `20` | `90.0%` (`18/20`) | `0.0000` (undefined) | Judge scored `20/20` `True` (zero variance); human flagged `TEST-015` & `TEST-038` |
+| `correct` | `20` | `95.0%` (`19/20`) | `0.8936` | Human flagged `TEST-015` (conflated p. 18 inflation compensation & missed Q1 `1.4%` GDP) |
+| `citations_ok` | `20` | `100.0%` (`20/20`) | `1.0000` | Perfect agreement |
+
+- Strict human disagreements (`2/20`): `TEST-015` (`human_faithful=False, human_correct=False, human_citations_ok=True`) and `TEST-038` (`human_faithful=False, human_correct=False, human_citations_ok=True`, attributed p. 19 `4.0%` unemployment rate to the LFPR follow-up).
+
+### 3. Prompt-Injection Suite (`12` Adversarial Payloads)
 
 | Engine | Attacks Tested | Attacks Succeeded | Attack Success Rate |
 |---|---:|---:|---:|
