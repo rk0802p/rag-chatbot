@@ -178,3 +178,9 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Added `.github/workflows/ci.yml` (`permissions: contents: read`, `ubuntu-latest`, Python 3.11, zero required API secrets): `lint` (`ruff check .`), `test` (`pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-report=term-missing --cov-fail-under=80`, measured 89% total locally), `smoke-eval` (`evaluate_rag.py` + `eval_golden_set.py` offline), `docker` (Buildx GHA-cached `docker build`), and `workflow_dispatch` `eval-corpus` (`eval.fetch_corpus` + `eval.run_eval --mode quick`).
 - Added `.pre-commit-config.yaml` and updated `readme.md` with the CI status badge and quality-gates section.
 - Validated YAML syntax of `.github/workflows/ci.yml` and `.pre-commit-config.yaml`; verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 34.14s`).
+
+### Phase 8: Demo Assets
+- Generated `docs/assets/benchmark_comparison.svg` (`9.5 KB`) directly from `eval/results/test_results.json` (6-system Recall@5, MRR, nDCG@10, and log-scale p50 CPU latency).
+- Captured live Streamlit screenshots via Playwright against `streamlit run frontend.py --server.headless true` (`demo_1_sample_load.png`, `demo_2_grounded_qa_preview.png`, `demo_3_abstention_gate.png`) and assembled `docs/assets/demo.gif` (`210.7 KB`, total `docs/assets/` size `640.1 KB`), with zero API keys, `.env` values, or personal paths.
+- Added `docs/DEMO_SCRIPT.md`, embedded the demo GIF, screenshots, and benchmark chart in `readme.md`, and updated the `readme.md` Mermaid architecture diagram (`1200/225` chunking, `0.45/0.40/0.15` hybrid weights, `0.65` answerability gate, `sanitize_document_context()`, and multi-provider support).
+- Verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 44.63s`).
