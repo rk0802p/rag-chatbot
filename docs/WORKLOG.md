@@ -1,0 +1,54 @@
+# Engineering Worklog (`rag-chatbot` Cleanup)
+
+Append-only log of architecture notes, baseline measurements, audit findings, experiments, and verification results.
+
+---
+
+## Phase 0 — Baseline, Architecture Summary, and Independent Audit (2026-12-06)
+
+### Architecture Summary
+`rag-chatbot` is a local-first PDF Question-Answering application built with Python, PyMuPDF, SentenceTransformers, FAISS, and Streamlit:
+1. **Document Ingestion (`backend.py`: `PDFProcessor`, `TextChunker`)**: Accepts PDF bytes or file paths, validates size (`MAX_UPLOAD_SIZE_MB`) and `%PDF-` magic bytes, and extracts text page-by-page via PyMuPDF (`fitz`). Pages with `<20` extracted characters and embedded images fall back to grayscale rendering (`130` DPI) and offline `RapidOCR` (`rapidocr-onnxruntime`), releasing the OCR engine after extraction. `TextChunker.recursive_split_text` splits per-page text hierarchically across `["\n\n", "\n", ". ", "? ", "! ", " ", ""]` into `DocumentChunk` records carrying `document_id`, `document_name`, `page_number`, and `chunk_id`.
+2. **Indexing & Hybrid Retrieval (`EmbeddingManager`, `BM25Index`, `FAISSVectorStore`, `RerankerManager`)**: Dense vectors are produced by `sentence-transformers/all-MiniLM-L6-v2` (L2-normalized `float32`, 384-dim) and indexed in `faiss.IndexFlatIP` (exact inner product / cosine similarity). In parallel, an in-memory `BM25Index` (Okapi BM25) and regex-based `acronym_map` (`extract_acronym_definitions`) are built over the chunks. `FAISSVectorStore.similarity_search` supports `hybrid` (default: dense + BM25 + acronym expansion + keyword overlap weighted fusion), `dense`, `bm25`, and `rrf` ($k=60$), with optional cross-encoder reranking (`cross-encoder/ms-marco-MiniLM-L-6-v2`) and `document_id` filtering. Indexes persist via native `faiss.write_index()` + JSON metadata (`*_meta.json`).
+3. **Synthesis & Citation Audit (`BuiltinSynthesizer`, `LLMClient`, `verify_citations`)**: Without an API key (and without a local OpenAI-compatible `base_url`), `LLMClient` falls back to `BuiltinSynthesizer`, an extractive sentence-level scorer combining dense similarity, keyword overlap, definitional-pattern boost, and metric boost. With an API key or local endpoint (OpenAI, Groq, Ollama, LM Studio, custom), `LLMClient` wraps retrieved chunks in `<document_context>` XML tags, appends up to 4 turns of `chat_history`, calls `chat.completions.create`, and runs `verify_citations` on the output.
+4. **Frontend (`frontend.py`)**: A Streamlit chat UI handling multi-PDF upload (deduplicated by 12-char SHA-256 prefix), server-wide `./collections` save/load, document filtering, retrieval sliders (`top_k`, `score_threshold`, `rerank`), provider selection, and expandable citation cards.
+
+### Environment & Baseline Measurements
+- **Branch**: `cleanup/credibility` (branched from `main`).
+- **Virtualenv**: Created `.venv` with `uv venv .venv --python 3.11` (CPython 3.11.9) and installed all 92 resolved packages from `requirements.txt` cleanly. No install failures; Hugging Face models (`all-MiniLM-L6-v2` and `ms-marco-MiniLM-L-6-v2`) downloaded over network during baseline runs.
+- **Note on PowerShell stderr**: PyMuPDF emits a `FutureWarning` (`fitz` deprecated in favor of `pymupdf`) to stderr, which causes PowerShell `2>&1 | Tee-Object` to record a non-zero exit status even when the Python scripts exit `0`.
+- **Baseline `pytest -v`**: `30 passed, 1 warning in 88.40s (0:01:28)` -> `eval/baseline_before/pytest.txt`.
+- **Baseline `evaluate_rag.py`** (synthetic Nebula corpus):
+  - 4-page IR benchmark (25 queries): `P@1 = 100.0% (20/20)`, `Recall@4 = 100.0% (20/20)`, `MRR = 1.000`, `Refusal = 100.0% (5/5)`.
+  - 50-question ablation (`chunk_size=360`, `overlap=50`, `top_k=5`): `BM25-only` `96.0% (48/50)` R@5 / `0.920` MRR; `Dense-only` `96.0% (48/50)` R@5 / `0.897` MRR; `RRF (k=60)` `98.0% (49/50)` R@5 / `0.915` MRR; `RRF + Rerank` `98.0% (49/50)` R@5 / `0.960` MRR.
+  - Raw output -> `eval/baseline_before/evaluate_rag.txt`.
+- **Baseline `benchmark_performance.py`**:
+  - Model cold start: `1.617 s` (warm: `0.003 ms`).
+  - 25-page synthetic PDF ingestion: `0.161 s` (`170.3 chunks/s`).
+  - Retrieval latency (25 chunks, `k=4`): FAISS `p50 = 0.010 ms`, `p99 = 0.027 ms`; E2E `p50 = 10.97 ms`, `p99 = 15.61 ms`.
+  - Raw output -> `eval/baseline_before/benchmark_performance.txt`.
+
+### Independent Audit Findings (Ranked by Severity)
+
+#### High Severity
+1. **Broken `verify_citations()` parser (`backend.py:994`)**: Regex only captures one digit per bracketed block, missing `[Page 2, 3]`, `[Pages 1-3]`, `(Page 2)`, `[p. 2]`, and `"Pages 2 and 4"`; captures only the last page of `[Page 2, Page 3]`; falsely treats unrelated bracketed numbers like `[2024]` or `[1]` as page citations.
+2. **Fake verification in `BuiltinSynthesizer` (`backend.py:1039, 1080, 1164, 1171`)**: Hardcodes `citation_validation["is_valid"] = True` and `is_grounded = True`, while `frontend.py` labels citations as `"Verified Source Citations"` in built-in mode.
+3. **Conversational retrieval ignores `chat_history` (`backend.py:1420-1437`)**: Follow-up questions (e.g., `"what about its latency?"`) are embedded raw without query condensation; history only reaches the LLM.
+4. **Duplicate current question in LLM prompt (`frontend.py:344, 365` & `backend.py:1267`)**: `frontend.py` appends the user message to `st.session_state.messages` before calling `query_pdf`, so `chat_history[-4:]` includes the current question, and `LLMClient` appends `User Question: {query}` again.
+5. **HTML/XSS injection via `unsafe_allow_html=True` (`frontend.py:325-334, 394-403`)**: Raw `chunk['text']`, `chunk['chunk_id']`, and `chunk['page_number']` from uploaded PDFs are rendered inside `st.markdown(..., unsafe_allow_html=True)` without escaping.
+6. **Shared server-wide `./collections` directory (`frontend.py:134-156`, `backend.py:1366-1396`)**: Collections are saved/loaded in a single global `./collections` folder with no per-session separation; `FAISSVectorStore.save/load` also accept unsanitized `base_name`.
+7. **No calibrated answerability gate (`backend.py:1420-1437`)**: Queries on entities present in the document asking about unmentioned facts (e.g., `TC-25` scoring `0.641`) pass `score_threshold` and are never abstained at retrieval time.
+
+#### Medium Severity
+8. **`TextChunker._split_recursive` can exceed `chunk_size` (`backend.py:302-323`)**: When overlap parts are carried over and the next part is appended in the `else` branch without re-checking `current_len + part_len <= chunk_size`, the resulting chunk can exceed `chunk_size` by up to `overlap`.
+9. **Dead `doc_stats` and history wipe on incremental upload (`frontend.py:73-74, 129, 312`)**: `st.session_state.doc_stats` is never populated, so the banner always displays `Chunks: 0`. Adding a new PDF to an existing collection also clears `st.session_state.messages = []`.
+10. **Hardcoded 384-dim assumptions (`backend.py:404, 607, 954`, `frontend.py:95`)**: `EmbeddingManager.encode_texts([])` returns `np.empty((0, 384))`, and `FAISSVectorStore` defaults to `384`, breaking if a non-384-dim embedding model is configured.
+11. **Configuration fragmentation across 5 files**: `.env.example` (`500/100`, `0.2`), `backend.py` (`800/150`, `0.2`), `frontend.py` (`score_threshold=0.15`, unused `env_model`), `evaluate_rag.py` (`360/50`), and `readme.md` all disagree.
+12. **`BM25Index.clean_token` & `tokenize` defects (`backend.py:504-516`)**: Strips trailing `s` from `"status"` -> `"statu"`, `"analysis"` -> `"analysi"`; splits `"1,200,000"` on commas and drops `"1"`.
+13. **`extract_acronym_definitions` false positives & newline bleed (`backend.py:573-591`)**: Allows `\n` in `\s*` and does not verify initial-letter alignment, creating bogus mappings like `"asap" -> "Call Us Today"` and bleeding `\nNote` into definitions. Also `similarity_search` (`backend.py:835-840`) stops after expanding only the first acronym in a query.
+14. **Inconsistent `score_threshold` semantics across retrieval modes (`backend.py:738-906`)**: `bm25` min-max normalizes so the top match always scores `1.0` regardless of relevance; `rrf` normalizes by `2/(rrf_k+1)` so `0.2` filters almost nothing; `rerank=True` applies `score_threshold` *before* reranking rather than after.
+
+#### Low Severity / Repo & Documentation Hygiene
+15. **Deprecated `import fitz` API** across `backend.py`, `evaluate_rag.py`, `eval_golden_set.py`, `benchmark_performance.py`, and `tests/test_backend.py` (triggers `FutureWarning`).
+16. **False/unsupported README claims & committed legacy artifacts**: `faiss_db/index.pkl` is still committed despite claiming pickle removal; extensionless `img` (1280x628 JPEG) sits at repo root; no `LICENSE`; unpinned `requirements.txt` (`>=`) with stale README version claims; single-stage `Dockerfile` described as multi-stage; static badges not backed by CI; `BuiltinSynthesizer.metric_boost` tokens mirror the synthetic Nebula benchmark; `evaluate_rag.py` excludes `hybrid` mode and uses a vacuous `"ceo"/"founder"` string-absence refusal check.
+17. **Untracked `.github/` files from prior session**: `.github/workflows/keep-alive.yml` and `.github/scripts/keep_alive.py` are currently untracked in the working tree (unrelated to local portfolio scope; awaiting user decision).
