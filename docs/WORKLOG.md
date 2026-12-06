@@ -163,3 +163,11 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Replaced retired `meta/llama-3.3-70b-instruct` default for `nvidia` in `settings.py` and `.env.example` with active `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`.
 - Bundled redistributable sample PDFs in `samples/` (`ragas_paper.pdf`, `nist_csf2_excerpt.pdf`), added `.streamlit/config.toml`, embedding warmup spinner, one-click `"Try a sample PDF"`, per-document PDF byte storage + PyMuPDF `render_pdf_page_preview` (snippet highlight with plain fallback), compact citation chips, metadata badges (`mode`, `model_used`, `rewritten_query`, `abstention_reason`), and LLM token streaming (`on_token`).
 - Added `tests/test_phase5_ui.py` (including Streamlit `AppTest` smoke tests); verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 33.02s`).
+
+### Phase 6: One-Command Local Run
+- Added `samples/README.md` with CC BY 4.0 attribution for `samples/ragas_paper.pdf` (Es et al., EACL 2024) and Public Domain source note for `samples/nist_csf2_excerpt.pdf`.
+- Added strict `.dockerignore` excluding `.env`, `.env.*`, `.venv/`, `.llm_cache/`, `eval/corpus/`, `eval/results/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.git/`, `collections/`, and `vector_store/`.
+- Added multi-stage CPU-only `Dockerfile` (`python:3.11-slim`, `requirements.lock` with PyTorch CPU wheel index, pre-downloaded `all-MiniLM-L6-v2` into `HF_HOME`, non-root `appuser`, `/_stcore/health` `HEALTHCHECK`), `docker-compose.yml` (with named `hf_cache` volume), and `Makefile` (`install`, `lint`, `test`, `eval-quick`, `run`, `docker-build`, `docker-up`, `docker-down`).
+- Added Quickstart section (Docker Compose, Makefile, and Windows PowerShell equivalents) to `readme.md`.
+- Docker status: `docker --version` (`29.9.3`) is installed, but the Docker Desktop daemon is not running (`npipe:////./pipe/dockerDesktopLinuxEngine` unavailable), so `docker build` / container healthcheck was NOT executed on this host.
+- Verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 36.11s`).

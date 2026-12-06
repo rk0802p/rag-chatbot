@@ -7,6 +7,33 @@
 
 A modular **Retrieval-Augmented Generation (RAG)** application for querying PDF documents with page-level citations, hybrid lexical + dense retrieval, offline OCR fallback, and a zero-key built-in extractive mode.
 
+### ⚡ Quickstart
+
+**Option A — Docker Compose (Recommended):**
+```bash
+docker compose up --build -d
+# App opens at http://localhost:8501 (healthcheck: /_stcore/health)
+```
+
+**Option B — Makefile (Linux / macOS):**
+```bash
+make install   # create .venv and install CPU-only dependencies from requirements.lock
+make lint      # ruff check .
+make test      # pytest -q
+make run       # launch Streamlit UI
+```
+
+**Option C — Windows PowerShell:**
+```powershell
+python -m venv .venv
+.venv\Scripts\pip.exe install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
+.venv\Scripts\ruff.exe check .
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\streamlit.exe run frontend.py
+```
+
+> **Bundled Sample PDFs:** See [samples/README.md](samples/README.md) for license & attribution details (`samples/ragas_paper.pdf` under **CC BY 4.0** by Es et al., EACL 2024; `samples/nist_csf2_excerpt.pdf` Public Domain).
+
 ---
 
 ## 📌 Architecture Overview
