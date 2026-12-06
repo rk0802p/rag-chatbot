@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-12-06",
+  "documents": [
+    {
+      "doc_id": "ragas_paper",
+      "filename": "ragas_paper.pdf",
+      "title": "RAGAS: Automated Evaluation of Retrieval Augmented Generation",
+      "source_url": "https://aclanthology.org/2024.eacl-demo.16.pdf",
+      "license": "CC BY 4.0",
+      "retrieval_date": "2026-12-06",
+      "sha256": "e2038b8cff7574bf5302e1ceb6bfbac6d2471c352073b27f21460910936febce",
+      "page_count": 9,
+      "doc_type": "technical_paper",
+      "split_assignment": "dev_and_test"
+    },
+    {
+      "doc_id": "nist_csf2",
+      "filename": "nist_csf2.pdf",
+      "title": "The NIST Cybersecurity Framework (CSF) 2.0",
+      "source_url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf",
+      "license": "Public Domain (U.S. Government, 17 U.S.C. 105)",
+      "retrieval_date": "2026-12-06",
+      "sha256": "3c31f46fee98cac0c4323453e5109291a213b4de7fef8c058af9bf67f717433c",
+      "page_count": 32,
+      "doc_type": "acronym_dense_framework",
+      "split_assignment": "dev_and_test"
+    },
+    {
+      "doc_id": "pytest_docs",
+      "filename": "pytest_docs.pdf",
+      "title": "pytest Documentation (Release 9.0.x)",
+      "source_url": "https://docs.pytest.org/_/downloads/en/9.0.x/pdf/",
+      "license": "MIT",
+      "retrieval_date": "2026-12-06",
+      "sha256": "1637ab38870293986c58e5edb8bfb1b827f3f72d7c5e95b101f7b7895ea1711e",
+      "page_count": 530,
+      "doc_type": "software_manual",
+      "split_assignment": "dev_and_test"
+    },
+    {
+      "doc_id": "fed_mpr_2024",
+      "filename": "fed_mpr_2024.pdf",
+      "title": "Federal Reserve Monetary Policy Report (July 2024)",
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/files/20240705_mprfullreport.pdf",
+      "license": "Public Domain (U.S. Government, 17 U.S.C. 105)",
+      "retrieval_date": "2026-12-06",
+      "sha256": "6cfad88dd4ee058a01db2012bf009c18da45e5306301edf3ff5d3b486644d09d",
+      "page_count": 79,
+      "doc_type": "table_heavy_report",
+      "split_assignment": "dev_and_test"
+    },
+    {
+      "doc_id": "nist_ai_600_1",
+      "filename": "nist_ai_600_1.pdf",
+      "title": "NIST AI 600-1: Artificial Intelligence Risk Management Framework: Generative AI Profile",
+      "source_url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf",
+      "license": "Public Domain (U.S. Government, 17 U.S.C. 105)",
+      "retrieval_date": "2026-12-06",
+      "sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+      "page_count": 64,
+      "doc_type": "government_regulatory",
+      "split_assignment": "test_only"
+    },
+    {
+      "doc_id": "scanned_ocr_test",
+      "filename": "scanned_ocr_test.pdf",
+      "title": "NIST SP 800-171r3 (Pages 7-11, Rasterized Image-Only OCR Test)",
+      "source_url": "Derived locally from NIST SP 800-171r3 (Public Domain, 17 U.S.C. 105)",
+      "license": "Public Domain (U.S. Government, 17 U.S.C. 105)",
+      "retrieval_date": "2026-12-06",
+      "sha256": "41ea119cb96e2c7f684ff0a02924ca9134c75af511f085a55ac3f9b034741b28",
+      "page_count": 5,
+      "doc_type": "scanned_image_only_pdf",
+      "split_assignment": "test_only"
+    }
+  ]
+}
