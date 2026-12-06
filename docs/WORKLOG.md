@@ -171,3 +171,10 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - Added Quickstart section (Docker Compose, Makefile, and Windows PowerShell equivalents) to `readme.md`.
 - Docker status: `docker --version` (`29.9.3`) is installed, but the Docker Desktop daemon is not running (`npipe:////./pipe/dockerDesktopLinuxEngine` unavailable), so `docker build` / container healthcheck was NOT executed on this host.
 - Verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 36.11s`).
+
+### Phase 7: CI and Quality Gates
+- Audited `requirements.lock` for Linux compatibility: zero Windows-only or CUDA packages; verified `torch==2.15.0+cpu` is present on `https://download.pytorch.org/whl/cpu/torch/` and `pyproject.toml` / `Dockerfile` use exact lowercase filenames.
+- Verified `Dockerfile` `HEALTHCHECK` uses Python `urllib.request` (no `curl` dependency) and `/app/.cache/huggingface` is owned by non-root `appuser`.
+- Added `.github/workflows/ci.yml` (`permissions: contents: read`, `ubuntu-latest`, Python 3.11, zero required API secrets): `lint` (`ruff check .`), `test` (`pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-report=term-missing --cov-fail-under=80`, measured 89% total locally), `smoke-eval` (`evaluate_rag.py` + `eval_golden_set.py` offline), `docker` (Buildx GHA-cached `docker build`), and `workflow_dispatch` `eval-corpus` (`eval.fetch_corpus` + `eval.run_eval --mode quick`).
+- Added `.pre-commit-config.yaml` and updated `readme.md` with the CI status badge and quality-gates section.
+- Validated YAML syntax of `.github/workflows/ci.yml` and `.pre-commit-config.yaml`; verified `ruff check .` (`All checks passed!`) and `pytest -q` (`90 passed in 34.14s`).
