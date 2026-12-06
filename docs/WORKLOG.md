@@ -90,3 +90,24 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - `.venv\Scripts\python.exe -m pytest -v --cov=backend --cov=settings --cov=ui_helpers --cov-report=term-missing`: **`71 passed in 44.83s`** (0 warnings).
 - **Coverage**: `backend.py` 90% (787 stmts, 76 miss), `settings.py` 100% (23 stmts), `ui_helpers.py` 96% (27 stmts, 1 miss), Total 91%.
 - **Uncovered risky areas**: `frontend.py` Streamlit rendering (will add `AppTest` smoke tests in Phase 5); live OpenAI API error branches and `condense_query` exception fallback; `rapidocr-onnxruntime` ImportError fallback; `BuiltinSynthesizer` sparse-sentence fallback.
+
+---
+
+## Phase 3a–3e — Real Corpus, Dev Tuning & Frozen Config (2026-12-06)
+
+### Corpus & Question Set (`9eb302d`)
+- Built 6-document real public corpus in `eval/corpus/` with `MANIFEST.json` and `eval/fetch_corpus.py`: `ragas_paper` (CC BY 4.0, 9p), `nist_csf2` (Public Domain, 32p), `pytest_docs` (MIT, pinned 9.0.x, 530p), `fed_mpr_2024` (Public Domain, 79p), `nist_ai_600_1` (Public Domain, 64p, **test-only**), and `scanned_ocr_test` (rasterized pages 7–11 of NIST SP 800-171r3, Public Domain, 5p, **test-only**).
+- Authored and verbatim-verified 100 questions in `eval/questions.jsonl` (`50 dev` / `50 test`, 24% unanswerable, 0 dev/test page overlap on shared docs, all `multi_chunk` spanning >=2 distinct pages).
+
+### Dev-Split Tuning & Calibration (`dev` only, 2,102 chunks at 800/150)
+- **System comparison (`800/150`, `eval/tuning_log.csv`)**:
+  - `dense`: `R@5 = 0.461`, `MRR = 0.339`, `nDCG@10 = 0.394`, `p50 = 10.1 ms`
+  - `rrf`: `R@5 = 0.689`, `MRR = 0.469`, `nDCG@10 = 0.541`, `p50 = 14.4 ms`
+  - `bm25`: `R@5 = 0.754`, `MRR = 0.562`, `nDCG@10 = 0.627`, `p50 = 15.7 ms`
+  - `hybrid`: `R@5 = 0.807`, `MRR = 0.547`, `nDCG@10 = 0.613`, `p50 = 16.3 ms` (`+0.346` R@5 over `dense`, 95% paired CI `[+0.189, +0.504]`, `p = 0.0000`)
+  - `rrf+rerank`: `R@5 = 0.741`, `MRR = 0.635`, `nDCG@10 = 0.680`, `p50 = 1720.6 ms`
+  - `hybrid+rerank`: `R@5 = 0.741`, `MRR = 0.635`, `nDCG@10 = 0.676`, `p50 = 1864.0 ms`
+- **Chunk-size sweep (`hybrid`)**: `400/75` (`R@5 = 0.575`, `MRR = 0.484`), `800/150` (`R@5 = 0.807`, `MRR = 0.547`), `1200/225` (`R@5 = 0.833`, `MRR = 0.647`).
+- **Hybrid weight grid (`1200/225`)**: `(0.35, 0.50, 0.15)` reached `R@5 = 0.8465`, `MRR = 0.6189`.
+- **Answerability gate (`dev` ROC)**: `AUROC = 0.807`, chosen threshold `0.703` (`refusal_precision = 83.3%`, `refusal_recall = 41.7%`, `false_refusal_rate = 2.6%`).
+- Frozen config written to `config/frozen.json`. Test split remains quarantined pending Checkpoint 3 approval.

@@ -729,7 +729,8 @@ class FAISSVectorStore:
         mode: str = "hybrid",
         rrf_k: int = 60,
         rerank: bool = False,
-        filter_document_ids: Optional[List[str]] = None
+        filter_document_ids: Optional[List[str]] = None,
+        hybrid_weights: Optional[Tuple[float, float, float]] = None,
     ) -> List[RetrievalResult]:
         """
         Searches index using the specified retrieval mode:
@@ -756,7 +757,8 @@ class FAISSVectorStore:
                 mode=mode,
                 rrf_k=rrf_k,
                 rerank=False,
-                filter_document_ids=filter_document_ids
+                filter_document_ids=filter_document_ids,
+                hybrid_weights=hybrid_weights,
             )
             return RerankerManager.rerank(query_text.strip(), candidates, top_k=top_k)
 
@@ -900,6 +902,7 @@ class FAISSVectorStore:
             )[:search_k]
             all_candidate_indices.update([i for i in top_bm25_indices if bm25_raw[i] > 0])
 
+        w_dense, w_bm25, w_overlap = hybrid_weights or (0.45, 0.40, 0.15)
         scored_candidates: List[Tuple[int, float]] = []
         for idx in all_candidate_indices:
             chunk = self.chunks[idx]
@@ -913,9 +916,9 @@ class FAISSVectorStore:
 
             # Precision hybrid fusion:
             if b_score > 0 and d_score >= 0.10:
-                hybrid_score = 0.45 * d_score + 0.40 * b_score + 0.15 * overlap_ratio
+                hybrid_score = w_dense * d_score + w_bm25 * b_score + w_overlap * overlap_ratio
             elif b_score > 0:
-                hybrid_score = 0.55 * b_score + 0.30 * overlap_ratio + 0.15 * d_score
+                hybrid_score = (w_bm25 + 0.15) * b_score + (w_overlap + 0.15) * overlap_ratio + max(0.0, w_dense - 0.30) * d_score
             else:
                 # BM25 has 0 matches. For out-of-domain or purely conceptual queries,
                 # rely directly on dense score without inflation.
