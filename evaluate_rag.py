@@ -1,37 +1,34 @@
 """
-RAG Quality, Information Retrieval & Groundedness Benchmark.
+Synthetic Development Smoke Test (Project Nebula).
 
-Evaluates:
-1. Top-1 Page Accuracy & Top-K Recall
-2. Mean Reciprocal Rank (MRR)
-3. Distractor Terminology Discrimination
-4. Out-of-Domain & Missing Attribute Refusal
-5. Grounded Page Citation Verification (Live LLM if key configured, or deterministic IR metrics)
+NOTE: Uses an author-written synthetic corpus for fast regression smoke testing only.
+For real-corpus retrieval benchmarks, see eval/run_eval.py and eval/RESULTS.md.
 """
 
-import os
 import sys
 
 # Ensure UTF-8 output on Windows consoles
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-import fitz  # PyMuPDF
-from typing import List, Dict, Any, Optional
+import pymupdf
+from typing import List, Dict, Any
 
+from settings import SETTINGS
 from backend import (
     PDFProcessor,
     TextChunker,
     EmbeddingManager,
     FAISSVectorStore,
     LLMClient,
-    verify_citations
+    query_pdf,
+    verify_citations,
 )
 
 
 def create_4page_benchmark_doc() -> bytes:
     """Creates a 4-page technical specification document."""
-    doc = fitz.open()
+    doc = pymupdf.open()
 
     # Page 1: Overview and Performance SLA
     p1 = doc.new_page()
@@ -313,9 +310,9 @@ def run_benchmark():
         }
     ]
 
-    print("[2/3] Executing Benchmark Queries & Measuring IR Metrics (Top-K=4, Threshold=0.20)...")
-    score_threshold = 0.20
-    top_k = 4
+    print(f"[2/3] Executing Benchmark Queries & Measuring IR Metrics (Top-K={SETTINGS.top_k}, Threshold={SETTINGS.similarity_threshold:.2f})...")
+    score_threshold = SETTINGS.similarity_threshold
+    top_k = SETTINGS.top_k
 
     reciprocal_ranks = []
     top1_hits = 0
@@ -394,22 +391,20 @@ def run_benchmark():
                     print(f"  -> Out-of-Domain Refusal: FAIL (Unwarranted high similarity score: {top_score:.3f})\n")
 
             elif test["type"] == "missing_fact":
-                # Entity 'Project Nebula' exists, so chunks will be retrieved, but LLM must reject
-                if is_live_llm:
-                    resp = llm_client.generate_grounded_answer(query, retrieved)
-                    if "does not contain sufficient information" in resp.answer.lower():
-                        refusal_count += 1
-                        print("  -> Missing-Fact Refusal: PASS (Live LLM correctly refused to hallucinate missing CEO)\n")
-                    else:
-                        print(f"  -> Missing-Fact Refusal: FAIL (LLM generated unsupported response: {resp.answer})\n")
+                # Verify the answerability gate / LLM abstains on unmentioned entity attributes
+                resp = query_pdf(
+                    question=query,
+                    vector_store=store,
+                    top_k=top_k,
+                    score_threshold=score_threshold,
+                    llm_client=llm_client,
+                    answerability_threshold=SETTINGS.answerability_threshold,
+                )
+                if resp.abstained or "does not contain sufficient information" in resp.answer.lower():
+                    refusal_count += 1
+                    print(f"  -> Missing-Fact Refusal: PASS (abstained={resp.abstained})\n")
                 else:
-                    # In offline mode, verify that passages do NOT contain 'CEO' or 'founder'
-                    all_text = " ".join([r.chunk.text for r in retrieved]).lower()
-                    if "ceo" not in all_text and "founder" not in all_text:
-                        refusal_count += 1
-                        print("  -> Context Analysis: PASS (Verified retrieved context contains zero mention of CEO/founder)\n")
-                    else:
-                        print("  -> Context Analysis: FAIL\n")
+                    print(f"  -> Missing-Fact Refusal: FAIL (generated unsupported response: {resp.answer[:120]})\n")
 
     # 3. Quantitative Summary
     mrr = statistics.mean(reciprocal_ranks) if reciprocal_ranks else 0.0

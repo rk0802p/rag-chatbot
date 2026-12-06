@@ -1,0 +1,46 @@
+{
+  "builtin": {
+    "engine": "builtin",
+    "n_questions": 50,
+    "citation_precision_mean": 1.0,
+    "citation_coverage_mean": 0.37985918825694825,
+    "faithfulness_mean": 0.54,
+    "correctness_mean": 0.34,
+    "refusal_accuracy_unanswerable": 0.5,
+    "false_refusal_rate_answerable": 0.07894736842105263,
+    "confusion": {
+      "tp": 35,
+      "fn": 3,
+      "tn": 6,
+      "fp": 6
+    },
+    "latency_ms": {
+      "p50": 402.6790499992785,
+      "p95": 880.8033949999298
+    }
+  },
+  "llm": {
+    "engine": "llm",
+    "n_questions": 50,
+    "citation_precision_mean": 1.0,
+    "citation_coverage_mean": 0.8234285714285714,
+    "faithfulness_mean": 1.0,
+    "correctness_mean": 0.68,
+    "refusal_accuracy_unanswerable": 1.0,
+    "false_refusal_rate_answerable": 0.42105263157894735,
+    "confusion": {
+      "tp": 22,
+      "fn": 16,
+      "tn": 12,
+      "fp": 0
+    },
+    "latency_ms": {
+      "p50": 8269.172699998308,
+      "p95": 13816.395929999999
+    },
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "judge_provider": "gemini",
+    "judge_model": "gemini-3.5-flash-lite"
+  }
+}

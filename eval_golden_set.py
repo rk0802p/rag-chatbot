@@ -1,10 +1,12 @@
 """
-Multi-chunk technical corpus and 50-question golden evaluation set
-for comparing BM25-only, Dense-only, and Reciprocal Rank Fusion (RRF).
+Synthetic Development Smoke Corpus (Project Nebula, 12 pages / 50 questions).
+
+NOTE: Author-written synthetic smoke test only. For real-corpus evaluation,
+see eval/corpus/MANIFEST.json, eval/questions.jsonl, and eval/run_eval.py.
 """
 
 from typing import List, Dict, Any
-import fitz  # PyMuPDF
+import pymupdf
 
 
 def create_multi_chunk_corpus_pdf() -> bytes:
@@ -174,10 +176,10 @@ def create_multi_chunk_corpus_pdf() -> bytes:
         ),
     ]
 
-    doc = fitz.open()
+    doc = pymupdf.open()
     for page_text in pages_content:
         page = doc.new_page()
-        page.insert_textbox(fitz.Rect(40, 40, 555, 800), page_text, fontsize=10)
+        page.insert_textbox(pymupdf.Rect(40, 40, 555, 800), page_text, fontsize=10)
 
     pdf_bytes = doc.write()
     doc.close()

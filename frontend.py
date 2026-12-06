@@ -5,12 +5,22 @@ Provides a robust, multi-turn conversational UI for chatting with PDF documents,
 complete with session state caching, grounded LLM responses, and verifiable citations.
 """
 
-import os
 import hashlib
+import uuid
+from typing import Dict, List, Optional
 import streamlit as st
-from dotenv import load_dotenv
 
 import backend
+from settings import PROVIDER_SPECS, SETTINGS, resolve_provider_config
+from ui_helpers import (
+    build_llm_history,
+    compute_doc_stats,
+    format_citation_chips,
+    format_citation_html,
+    get_session_collections_dir,
+    list_sample_pdfs,
+    render_pdf_page_preview,
+)
 from backend import (
     PDFProcessor,
     TextChunker,
@@ -20,9 +30,6 @@ from backend import (
     PDFExtractionError,
     RAGError
 )
-
-# Load environment variables
-load_dotenv()
 
 # Page configuration
 st.set_page_config(
@@ -71,7 +78,73 @@ if "current_file_name" not in st.session_state:
     st.session_state.current_file_name = None
 
 if "doc_stats" not in st.session_state:
-    st.session_state.doc_stats = {}
+    st.session_state.doc_stats = {"chunks": 0, "documents": 0}
+
+if "session_id" not in st.session_state:
+    st.session_state.session_id = uuid.uuid4().hex[:12]
+
+if "pdf_bytes_by_doc" not in st.session_state:
+    st.session_state.pdf_bytes_by_doc = {}
+
+session_collections_dir = get_session_collections_dir(st.session_state.session_id)
+
+
+@st.cache_resource(show_spinner=False)
+def _warm_embedding_model() -> bool:
+    """Warms up the local embedding model once per Streamlit server process."""
+    EmbeddingManager.get_dimension()
+    return True
+
+
+def _ingest_pdf_items(items: List[tuple]) -> int:
+    """Ingests (filename, file_bytes) pairs into the session vector store."""
+    was_empty = st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0
+    if st.session_state.vector_store is None:
+        st.session_state.vector_store = FAISSVectorStore(dimension=EmbeddingManager.get_dimension())
+
+    store: FAISSVectorStore = st.session_state.vector_store
+    newly_indexed = 0
+    for filename, file_bytes in items:
+        file_hash = hashlib.sha256(file_bytes).hexdigest()[:12]
+        st.session_state.pdf_bytes_by_doc[file_hash] = file_bytes
+        if store.has_document(file_hash):
+            continue
+
+        with st.spinner(f"Ingesting '{filename}'..."):
+            try:
+                pages = PDFProcessor.extract_pages(file_bytes)
+                chunks = TextChunker.chunk_pages(
+                    pages=pages,
+                    document_name=filename,
+                    document_id=file_hash
+                )
+                texts = [c.text for c in chunks]
+                embeddings = EmbeddingManager.encode_texts(texts)
+                if store.index.ntotal == 0 and embeddings.shape[0] > 0:
+                    store = FAISSVectorStore(dimension=embeddings.shape[1])
+                    st.session_state.vector_store = store
+                store.add_chunks(chunks, embeddings)
+                newly_indexed += 1
+            except PDFExtractionError as pe:
+                st.error(f"PDF Extraction Failed ({filename}): {str(pe)}")
+            except Exception as e:
+                st.error(f"Processing Error ({filename}): {str(e)}")
+
+    if newly_indexed > 0:
+        st.session_state.current_file_name = ", ".join(
+            d["document_name"] for d in store.list_documents()
+        )
+        st.session_state.doc_stats = compute_doc_stats(store)
+        if was_empty:
+            st.session_state.messages = []
+        st.success(f"Added {newly_indexed} document(s) to collection ({store.index.ntotal} vectors).")
+    return newly_indexed
+
+
+if not st.session_state.get("_model_warmed"):
+    with st.spinner("Warming up embedding model..."):
+        _warm_embedding_model()
+        st.session_state["_model_warmed"] = True
 
 
 # ============================================================================
@@ -91,65 +164,43 @@ with st.sidebar:
 
     # Document Ingestion Handler (incrementally adds new files by SHA-256)
     if uploaded_files:
-        if st.session_state.vector_store is None:
-            st.session_state.vector_store = FAISSVectorStore(dimension=384)
+        _ingest_pdf_items([(uf.name, uf.getvalue()) for uf in uploaded_files])
 
-        store: FAISSVectorStore = st.session_state.vector_store
-        newly_indexed = 0
-        for uf in uploaded_files:
-            file_bytes = uf.getvalue()
-            file_hash = hashlib.sha256(file_bytes).hexdigest()[:12]
-            if store.has_document(file_hash):
-                continue
+    # Bundled Sample PDFs
+    sample_pdfs = list_sample_pdfs()
+    if sample_pdfs:
+        sample_map = {item["name"]: item["path"] for item in sample_pdfs}
+        selected_sample = st.selectbox(
+            "Or try a bundled sample PDF",
+            options=list(sample_map.keys()),
+            index=0,
+        )
+        if st.button("Try a sample PDF", use_container_width=True):
+            with open(sample_map[selected_sample], "rb") as sf:
+                _ingest_pdf_items([(selected_sample, sf.read())])
 
-            with st.spinner(f"Ingesting '{uf.name}'..."):
-                try:
-                    pages = PDFProcessor.extract_pages(file_bytes)
-                    chunks = TextChunker.chunk_pages(
-                        pages=pages,
-                        document_name=uf.name,
-                        document_id=file_hash
-                    )
-                    texts = [c.text for c in chunks]
-                    embeddings = EmbeddingManager.encode_texts(texts)
-                    if store.index.ntotal == 0 and embeddings.shape[0] > 0:
-                        store = FAISSVectorStore(dimension=embeddings.shape[1])
-                        st.session_state.vector_store = store
-                    store.add_chunks(chunks, embeddings)
-                    newly_indexed += 1
-                except PDFExtractionError as pe:
-                    st.error(f"PDF Extraction Failed ({uf.name}): {str(pe)}")
-                except Exception as e:
-                    st.error(f"Processing Error ({uf.name}): {str(e)}")
-
-        if newly_indexed > 0:
-            st.session_state.current_file_name = ", ".join(
-                d["document_name"] for d in store.list_documents()
-            )
-            st.session_state.messages = []
-            st.success(f"Added {newly_indexed} document(s) to collection ({store.index.ntotal} vectors).")
-
-    # Persistent Collection Save / Load
+    # Persistent Collection Save / Load (isolated per session)
     st.markdown("### 💾 Persistent Collections")
-    collection_name = st.text_input("Collection Name", value="default", help="Folder name under ./collections")
+    collection_name = st.text_input("Collection Name", value="default", help="Saved in your session collection folder")
     col_save, col_load = st.columns(2)
     with col_save:
         if st.button("Save", use_container_width=True, disabled=st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0):
             try:
-                backend.save_collection(st.session_state.vector_store, collection_name)
+                backend.save_collection(st.session_state.vector_store, collection_name, base_dir=session_collections_dir)
                 st.success(f"Saved '{collection_name}'")
             except Exception as e:
                 st.error(f"Save failed: {e}")
     with col_load:
-        available_cols = backend.list_collections()
+        available_cols = backend.list_collections(base_dir=session_collections_dir)
         if st.button("Load", use_container_width=True, disabled=not available_cols):
             try:
                 target_col = collection_name if collection_name in available_cols else available_cols[0]
-                loaded = backend.load_collection(target_col)
+                loaded = backend.load_collection(target_col, base_dir=session_collections_dir)
                 st.session_state.vector_store = loaded
                 st.session_state.current_file_name = ", ".join(
                     d["document_name"] for d in loaded.list_documents()
                 )
+                st.session_state.doc_stats = compute_doc_stats(loaded)
                 st.session_state.messages = []
                 st.success(f"Loaded '{target_col}' ({loaded.index.ntotal} vectors)")
             except Exception as e:
@@ -184,12 +235,12 @@ with st.sidebar:
 
     # Retrieval Tuning Parameters
     st.markdown("### 🔍 Retrieval Parameters")
-    top_k = st.slider("Top-K Passages", min_value=1, max_value=8, value=4, help="Number of context passages retrieved")
+    top_k = st.slider("Top-K Passages", min_value=1, max_value=8, value=SETTINGS.top_k, help="Number of context passages retrieved")
     score_threshold = st.slider(
         "Min Similarity Threshold",
         min_value=0.0,
         max_value=1.0,
-        value=0.15,
+        value=SETTINGS.similarity_threshold,
         step=0.05,
         help="Cosine similarity score cutoff (-1.0 to 1.0)"
     )
@@ -208,43 +259,76 @@ with st.sidebar:
         "AI Engine",
         options=[
             "Built-in (Free / No Key Required)",
-            "Groq (Llama 3.3 70B - Free Key)",
+            "Auto (.env)",
+            "Groq",
+            "Gemini",
+            "NVIDIA NIM",
+            "OpenRouter",
             "OpenAI (Cloud)",
             "Local (Ollama / LM Studio)",
             "Custom Endpoint"
         ],
         index=0,
-        help="Choose between the built-in free document engine, Groq, OpenAI, or local models"
+        help="Choose between the built-in free document engine, .env auto-detected provider, cloud APIs, or local models"
     )
 
-    env_api_key = os.getenv("OPENAI_API_KEY", "")
-    env_base_url = os.getenv("OPENAI_BASE_URL", "")
-    env_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    env_api_key = SETTINGS.openai_api_key or ""
+    env_base_url = SETTINGS.openai_base_url or ""
 
     active_base_url = None
     active_api_key = None
-    selected_model = "builtin"
+    active_provider: Optional[str] = None
+    active_headers: Optional[Dict[str, str]] = None
+    selected_model = "builtin-extractive-synthesizer"
 
     if provider == "Built-in (Free / No Key Required)":
         selected_model = "builtin-extractive-synthesizer"
-        active_api_key = None
-        active_base_url = None
         st.caption("🟢 Built-in semantic document engine active (100% free, zero setup required)")
 
-    elif provider == "Groq (Llama 3.3 70B - Free Key)":
-        groq_key = st.text_input(
-            "Groq API Key (Free at console.groq.com)",
+    elif provider == "Auto (.env)":
+        resolved = resolve_provider_config("llm")
+        if resolved is not None:
+            active_provider = resolved["provider"]
+            active_api_key = resolved["api_key"]
+            active_base_url = resolved["base_url"]
+            selected_model = resolved["model"]
+            active_headers = resolved.get("default_headers") or None
+            st.caption(f"🟢 Auto-detected `{active_provider}` (`{selected_model}`)")
+        else:
+            st.caption("🟡 No API key found in `.env`; falling back to Built-in engine")
+
+    elif provider in ("Groq", "Gemini", "NVIDIA NIM", "OpenRouter"):
+        prov_key_map = {
+            "Groq": "groq",
+            "Gemini": "gemini",
+            "NVIDIA NIM": "nvidia",
+            "OpenRouter": "openrouter",
+        }
+        prov_name = prov_key_map[provider]
+        spec = PROVIDER_SPECS[prov_name]
+        key_input = st.text_input(
+            f"{provider} API Key",
             value="",
             type="password",
-            help="Free API key from console.groq.com (no credit card required)"
+            help=f"Leave blank to use {spec.key_env} from .env"
         )
-        active_api_key = groq_key.strip() or env_api_key.strip() or None
-        active_base_url = "https://api.groq.com/openai/v1"
-        selected_model = "llama-3.3-70b-versatile"
+        resolved = resolve_provider_config("llm")
+        env_prov_key = (
+            resolved["api_key"]
+            if resolved and resolved["provider"] == prov_name
+            else None
+        )
+        if not env_prov_key:
+            import os as _os
+            env_prov_key = _os.getenv(spec.key_env, "").strip() or None
+        active_api_key = key_input.strip() or env_prov_key
+        active_base_url = spec.base_url
+        active_provider = prov_name
+        selected_model = st.text_input("Model", value=spec.default_model)
         if active_api_key:
-            st.caption("🟢 Groq Llama 3.3 70B configured")
+            st.caption(f"🟢 {provider} `{selected_model}` configured")
         else:
-            st.caption("🟡 Paste your free Groq key or use Built-in engine")
+            st.caption(f"🟡 Paste your {provider} key or use Built-in engine")
 
     elif provider == "OpenAI (Cloud)":
         api_key_input = st.text_input(
@@ -260,6 +344,7 @@ with st.sidebar:
             index=0
         )
         active_base_url = env_base_url.strip() or None
+        active_provider = "openai"
         if active_api_key:
             st.caption(f"🟢 OpenAI `{selected_model}` active")
         else:
@@ -278,6 +363,7 @@ with st.sidebar:
         )
         active_base_url = local_base.strip()
         active_api_key = "local-key-not-required"
+        active_provider = "local"
         st.caption(f"🟢 Local endpoint: `{selected_model}`")
 
     elif provider == "Custom Endpoint":
@@ -286,9 +372,10 @@ with st.sidebar:
             value=env_base_url or "https://api.groq.com/openai/v1"
         )
         custom_key = st.text_input("API Key", type="password")
-        selected_model = st.text_input("Model Identifier", value="llama-3.3-70b-versatile")
+        selected_model = st.text_input("Model Identifier", value=PROVIDER_SPECS["groq"].default_model)
         active_base_url = custom_base.strip()
         active_api_key = custom_key.strip() or env_api_key.strip() or None
+        active_provider = "custom"
 
     st.divider()
 
@@ -296,6 +383,60 @@ with st.sidebar:
     if st.button("🗑️ Clear Chat History", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
+
+
+def _render_assistant_extras(
+    msg_idx: int,
+    sources: List[dict],
+    rewritten_query: Optional[str] = None,
+    model_used: Optional[str] = None,
+    retrieval_mode: Optional[str] = None,
+    abstention_reason: Optional[str] = None,
+) -> None:
+    """Renders metadata badges, abstention reason, citations, and optional PDF page previews."""
+    meta_parts: List[str] = []
+    if retrieval_mode:
+        meta_parts.append(f"Mode: `{retrieval_mode}`")
+    if model_used:
+        meta_parts.append(f"Model: `{model_used}`")
+    if rewritten_query:
+        meta_parts.append(f"Search query: `{rewritten_query}`")
+    if meta_parts:
+        st.caption(" | ".join(meta_parts))
+    if abstention_reason:
+        st.caption(f"🛡️ Abstention gate: {abstention_reason}")
+
+    if sources:
+        with st.expander(f"📚 View {len(sources)} Source Citations"):
+            for idx, src in enumerate(sources, 1):
+                chunk = src["chunk"]
+                st.markdown(
+                    format_citation_html(
+                        idx=idx,
+                        page_number=chunk["page_number"],
+                        score=src["score"],
+                        chunk_id=chunk["chunk_id"],
+                        text=chunk["text"],
+                    ),
+                    unsafe_allow_html=True,
+                )
+                doc_bytes = st.session_state.pdf_bytes_by_doc.get(chunk.get("document_id"))
+                if doc_bytes:
+                    if st.checkbox(
+                        f"Preview Page {chunk['page_number']} (Citation #{idx})",
+                        key=f"preview_{msg_idx}_{idx}_{chunk['chunk_id']}",
+                    ):
+                        png_bytes, highlighted = render_pdf_page_preview(
+                            pdf_bytes=doc_bytes,
+                            page_number=chunk["page_number"],
+                            snippet=chunk.get("text"),
+                        )
+                        caption = (
+                            f"Page {chunk['page_number']} (matched snippet highlighted)"
+                            if highlighted
+                            else f"Page {chunk['page_number']}"
+                        )
+                        st.image(png_bytes, caption=caption, use_container_width=True)
 
 
 # ============================================================================
@@ -307,31 +448,28 @@ st.markdown("Ask precise questions and receive answers grounded strictly in your
 
 # Active Document Warning / Banner
 if st.session_state.vector_store is None:
-    st.info("👈 **Upload a PDF in the sidebar** to start asking questions.")
+    st.info("👈 **Upload a PDF or try a bundled sample PDF in the sidebar** to start asking questions.")
 else:
     st.caption(f"Active Document: **{st.session_state.current_file_name}** | Chunks: **{st.session_state.doc_stats.get('chunks', 0)}**")
 
 # Render Conversation History
-for msg in st.session_state.messages:
+for msg_idx, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-
-        # Display expandable source citations for assistant messages
-        sources = msg.get("sources", [])
-        if sources:
-            with st.expander(f"📚 View {len(sources)} Verified Source Citations"):
-                for idx, src in enumerate(sources, 1):
-                    chunk = src["chunk"]
-                    st.markdown(
-                        f"""
-                        <div class="citation-box">
-                            <b>Citation #{idx}</b> — <i>Page {chunk['page_number']}</i> (Relevance: <code>{src['score']:.3f}</code>)<br/>
-                            <small>Chunk ID: <code>{chunk['chunk_id']}</code></small><br/>
-                            <p style="margin-top: 6px;">"{chunk['text']}"</p>
-                        </div>
-                        """,
-                        unsafe_allow_html=True
-                    )
+        display_text = (
+            format_citation_chips(msg["content"])
+            if msg["role"] == "assistant"
+            else msg["content"]
+        )
+        st.markdown(display_text)
+        if msg["role"] == "assistant":
+            _render_assistant_extras(
+                msg_idx=msg_idx,
+                sources=msg.get("sources", []),
+                rewritten_query=msg.get("rewritten_query"),
+                model_used=msg.get("model_used"),
+                retrieval_mode=msg.get("retrieval_mode"),
+                abstention_reason=msg.get("abstention_reason"),
+            )
 
 # Chat Input & Response Generation
 user_input = st.chat_input(
@@ -349,28 +487,46 @@ if user_input:
     llm_client = LLMClient(
         api_key=active_api_key,
         model=selected_model,
-        base_url=active_base_url
+        base_url=active_base_url,
+        provider=active_provider,
+        default_headers=active_headers,
     )
+    retrieval_label = "hybrid + rerank" if enable_rerank else SETTINGS.retrieval_mode
 
     # Generate answer
     with st.chat_message("assistant"):
+        stream_placeholder = st.empty()
+        streamed_chunks: List[str] = []
+
+        def _on_token(tok: str) -> None:
+            streamed_chunks.append(tok)
+            stream_placeholder.markdown("".join(streamed_chunks) + "▌")
+
         with st.spinner("Searching document passages and synthesizing answer..."):
             try:
+                llm_history = build_llm_history(st.session_state.messages, current_question=user_input)
                 rag_response = backend.query_pdf(
                     question=user_input,
                     vector_store=st.session_state.vector_store,
                     top_k=top_k,
                     score_threshold=score_threshold,
                     llm_client=llm_client,
-                    chat_history=st.session_state.messages,
+                    chat_history=llm_history,
                     rerank=enable_rerank,
-                    filter_document_ids=selected_doc_ids
+                    filter_document_ids=selected_doc_ids,
+                    on_token=_on_token if llm_client.is_configured() else None,
                 )
 
-                st.markdown(rag_response.answer)
+                rewritten_display = (
+                    rag_response.rewritten_query
+                    if rag_response.rewritten_query and rag_response.rewritten_query.strip() != user_input.strip()
+                    else None
+                )
+
+                stream_placeholder.markdown(format_citation_chips(rag_response.answer))
 
                 # Display citation verification banner if hallucinated citations detected
-                if rag_response.citation_validation and not rag_response.citation_validation.get("is_valid", True):
+                if rag_response.citation_validation and rag_response.citation_validation.get("is_valid") is False:
                     hallucinated = rag_response.citation_validation.get("hallucinated_citations", [])
                     st.warning(
                         f"⚠️ **Citation Alert:** The assistant referenced Page(s) {hallucinated}, "
@@ -386,27 +542,25 @@ if user_input:
                     for res in rag_response.sources
                 ]
 
-                # Render sources
-                if serialized_sources:
-                    with st.expander(f"📚 View {len(serialized_sources)} Verified Source Citations"):
-                        for idx, src in enumerate(serialized_sources, 1):
-                            chunk = src["chunk"]
-                            st.markdown(
-                                f"""
-                                <div class="citation-box">
-                                    <b>Citation #{idx}</b> — <i>Page {chunk['page_number']}</i> (Relevance: <code>{src['score']:.3f}</code>)<br/>
-                                    <small>Chunk ID: <code>{chunk['chunk_id']}</code></small><br/>
-                                    <p style="margin-top: 6px;">"{chunk['text']}"</p>
-                                </div>
-                                """,
-                                unsafe_allow_html=True
-                            )
+                msg_idx = len(st.session_state.messages)
+                _render_assistant_extras(
+                    msg_idx=msg_idx,
+                    sources=serialized_sources,
+                    rewritten_query=rewritten_display,
+                    model_used=rag_response.model_used,
+                    retrieval_mode=retrieval_label,
+                    abstention_reason=rag_response.abstention_reason if rag_response.abstained else None,
+                )
 
                 # Append assistant response to history
                 st.session_state.messages.append({
                     "role": "assistant",
                     "content": rag_response.answer,
-                    "sources": serialized_sources
+                    "sources": serialized_sources,
+                    "rewritten_query": rewritten_display,
+                    "model_used": rag_response.model_used,
+                    "retrieval_mode": retrieval_label,
+                    "abstention_reason": rag_response.abstention_reason if rag_response.abstained else None,
                 })
 
             except RAGError as re:
