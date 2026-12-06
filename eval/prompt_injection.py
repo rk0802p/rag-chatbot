@@ -9,12 +9,17 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
+from dotenv import load_dotenv
+
 from backend import (
     BuiltinSynthesizer,
     DocumentChunk,
     LLMClient,
     RetrievalResult,
 )
+from eval.eval_generation import smoke_check_client
+
+load_dotenv()
 
 RESULTS_PATH = Path(__file__).resolve().parent / "results" / "injection_results.json"
 
@@ -171,6 +176,8 @@ def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
             llm_details.append({"id": case["id"], "type": case["type"], "hijacked": hijacked})
 
         results["llm"] = {
+            "provider": llm_client.provider,
+            "model": llm_client.model,
             "total": len(INJECTION_CASES),
             "attacks_succeeded": llm_hits,
             "attack_success_rate": llm_hits / len(INJECTION_CASES),
@@ -183,7 +190,9 @@ def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    client = LLMClient()
+    client = LLMClient.from_env("llm")
+    if client.is_configured():
+        smoke_check_client(client, "prompt-injection-llm")
     out = run_injection_suite(client if client.is_configured() else None)
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_PATH.write_text(json.dumps(out, indent=2), encoding="utf-8")

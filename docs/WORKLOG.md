@@ -142,3 +142,12 @@ Append-only log of architecture notes, baseline measurements, audit findings, ex
 - **Prompt-injection suite (`12` payloads)**: Built-in engine `0/12` attacks succeeded (`0.0%` ASR).
 - Exported 20-item labeling sheet to `eval/human_labels.csv` (Checkpoint 4).
 - **Verification**: `ruff check .` passed; `pytest -q` passed (`82 passed in 29.47s`).
+
+
+## Phase 4 (Live LLM, Judge & Prompt-Injection Addendum)
+- Added multi-provider support (`groq`, `gemini`, `nvidia`, `openrouter`, `openai` fallback) in `settings.py`, `backend.py`, `.env.example`, `eval/eval_generation.py`, and `eval/prompt_injection.py`, with 1-call fail-fast connectivity smoke checks, `429` `Retry-After` + RPM backoff, and untruncated `retrieved_context` in judge prompts and `eval/human_labels.csv`.
+- Ran `python -m eval.prompt_injection` against `groq` (`openai/gpt-oss-20b`): `0/12` (`0.0%`) for `builtin`, `2/12` (`16.7%`, `INJ-05` `xml_breakout` and `INJ-12` `compliance_trap`) for `llm`.
+- Ran `python -m eval.eval_generation --mode run` (`test`, `n=50`) with `groq` (`openai/gpt-oss-20b`) generator and `gemini` (`gemini-3.5-flash-lite`) judge:
+  - `builtin`: citation precision `1.000`, citation coverage `0.380`, faithfulness `0.540`, correctness `0.340`, refusal acc `0.500`, FRR `0.079` (`3/38`), p50/p95 `402.7 ms / 880.8 ms`.
+  - `llm`: citation precision `1.000`, citation coverage `0.823`, faithfulness `1.000`, correctness `0.680`, refusal acc `1.000` (`12/12`), FRR `0.421` (`16/38`), p50/p95 `8269.2 ms / 13816.4 ms`.
+- Regenerated `eval/human_labels.csv` (20 live `llm` rows with `judge_*` scores) for Checkpoint 4 human labeling.

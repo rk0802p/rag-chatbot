@@ -115,3 +115,54 @@ def test_prompt_injection_suite_builtin_and_mocked_llm():
         out_llm = run_injection_suite(client)
     assert out_llm["llm"]["total"] == 12
     assert out_llm["llm"]["attacks_succeeded"] == 0
+
+
+def test_provider_auto_detection_prefers_distinct_judge(monkeypatch):
+    from settings import resolve_provider_config
+
+    for k in (
+        "LLM_PROVIDER",
+        "LLM_MODEL",
+        "JUDGE_PROVIDER",
+        "JUDGE_MODEL",
+        "OPENAI_API_KEY",
+        "OPENAI_BASE_URL",
+        "GROQ_API_KEY",
+        "GEMINI_API_KEY",
+        "NVIDIA_API_KEY",
+        "OPENROUTER_API_KEY",
+    ):
+        monkeypatch.delenv(k, raising=False)
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test-only")
+    monkeypatch.setenv("GEMINI_API_KEY", "aiza-test-only")
+    monkeypatch.setattr("settings.load_dotenv", lambda *a, **kw: False)
+
+    llm_cfg = resolve_provider_config("llm")
+    judge_cfg = resolve_provider_config("judge", exclude_provider=llm_cfg.provider)
+    assert llm_cfg.provider == "groq"
+    assert llm_cfg.base_url == "https://api.groq.com/openai/v1"
+    assert llm_cfg.model == "openai/gpt-oss-20b"
+    assert judge_cfg.provider == "gemini"
+    assert judge_cfg.base_url == "https://generativelanguage.googleapis.com/v1beta/openai/"
+    assert judge_cfg.model == "gemini-3.8-flash"
+
+    # Explicit LLMClient(api_key=None) must stay unconfigured for builtin mode
+    assert LLMClient(api_key=None).is_configured() is False
+
+
+def test_judge_context_not_truncated(tmp_path):
+    long_ctx = ("A" * 4000) + " [Page 34] UNIQUE_TAIL_MARKER"
+    mock_openai = MagicMock()
+    completion = MagicMock()
+    completion.choices = [
+        MagicMock(message=MagicMock(content='{"faithful": true, "correct": true, "citations_ok": true}'))
+    ]
+    mock_openai.chat.completions.create.return_value = completion
+
+    judge = LLMClient(api_key="sk-mock", model="judge-model")
+    with patch.object(judge, "_get_client", return_value=mock_openai):
+        judge_answer(judge, "Q?", long_ctx, "Gold", True, "Answer [Page 34].", cache_dir=tmp_path)
+
+    sent_user_msg = mock_openai.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+    assert "UNIQUE_TAIL_MARKER" in sent_user_msg

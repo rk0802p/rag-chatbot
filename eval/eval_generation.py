@@ -10,13 +10,14 @@ import argparse
 import csv
 import hashlib
 import json
-import os
 import random
 import re
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from dotenv import load_dotenv
 import numpy as np
 from sklearn.metrics import cohen_kappa_score
 
@@ -24,10 +25,14 @@ from backend import (
     LLMClient,
     RAGResponse,
     RetrievalResult,
+    _extract_retry_after,
+    _is_rate_limit_error,
     query_pdf,
     verify_citations,
 )
 from eval.run_eval import build_index, extract_corpus_pages, load_manifest, load_questions
+
+load_dotenv()
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT_DIR / ".llm_cache"
@@ -54,10 +59,10 @@ def cached_chat_completion(
     temperature: float = 0.0,
     max_tokens: int = 512,
     cache_dir: Path = CACHE_DIR,
-    max_retries: int = 3,
+    max_retries: int = 7,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> str:
-    """Calls OpenAI-compatible chat.completions with disk caching and exponential backoff."""
+    """Calls OpenAI-compatible chat.completions with disk caching, Retry-After support, and exponential backoff."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     key = _cache_key(client.model, messages, temperature)
     cache_file = cache_dir / f"{key}.json"
@@ -83,8 +88,52 @@ def cached_chat_completion(
         except Exception as exc:
             last_exc = exc
             if attempt < max_retries - 1:
-                sleep_fn(2.0 ** attempt)
+                if _is_rate_limit_error(exc):
+                    retry_after = _extract_retry_after(exc)
+                    wait_s = retry_after if retry_after is not None else min(65.0, 5.0 * (2.0 ** attempt))
+                else:
+                    wait_s = min(30.0, 2.0 ** attempt)
+                sleep_fn(wait_s)
     raise RuntimeError(f"LLM call failed after {max_retries} attempts: {last_exc}")
+
+
+def _list_groq_models(api_key: str) -> List[str]:
+    """Queries Groq's /openai/v1/models endpoint to list active model IDs for the key."""
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/models",
+        headers={"Authorization": f"Bearer {api_key.strip()}"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return sorted(m.get("id", "") for m in data.get("data", []) if m.get("id"))
+
+
+def smoke_check_client(client: LLMClient, role_label: str) -> None:
+    """Runs a minimal 1-call connectivity check before starting evaluation loops."""
+    openai_client = client._get_client()
+    try:
+        openai_client.chat.completions.create(
+            model=client.model,
+            messages=[{"role": "user", "content": "Reply with OK."}],
+            temperature=0.0,
+            max_tokens=8,
+        )
+        print(f"[smoke-check] {role_label}: OK (provider={client.provider}, model={client.model})")
+    except Exception as exc:
+        status = getattr(exc, "status_code", None)
+        is_404 = status == 404 or "404" in str(exc) or "model_not_found" in str(exc).lower()
+        is_groq = client.provider == "groq" or (client.base_url and "groq.com" in client.base_url)
+        extra = ""
+        if is_404 and is_groq and client.api_key:
+            try:
+                active = _list_groq_models(str(client.api_key))
+                extra = f" Active Groq models: {active}"
+            except Exception as list_exc:
+                extra = f" (Failed to list Groq models: {list_exc})"
+        raise RuntimeError(
+            f"[smoke-check] {role_label} failed (provider={client.provider}, model={client.model}): {exc}.{extra}"
+        ) from exc
 
 
 def compute_citation_coverage(answer: str) -> float:
@@ -139,7 +188,7 @@ def judge_answer(
         f"Question: {question}\n"
         f"Answerable: {answerable}\n"
         f"Gold Answer: {gold_answer}\n\n"
-        f"Retrieved Context:\n{context_text[:3500]}\n\n"
+        f"Retrieved Context:\n{context_text}\n\n"
         f"Model Answer:\n{model_answer}"
     )
     raw = cached_chat_completion(
@@ -230,7 +279,7 @@ def evaluate_engine(
             "question": item["question"],
             "answerable": item["answerable"],
             "gold_answer": item["gold_answer"],
-            "retrieved_context": resp.context_text[:2000],
+            "retrieved_context": resp.context_text,
             "answer": resp.answer,
             "abstained": resp.abstained,
             "refused": refused,
@@ -345,11 +394,18 @@ def run_generation_eval() -> None:
     store, _ = build_index(pages_by_doc, int(frozen["chunk_size"]), int(frozen["chunk_overlap"]))
 
     builtin_client = LLMClient(api_key=None)
-    llm_client = LLMClient()
-    judge_model = os.getenv("JUDGE_MODEL", "")
-    judge_client = LLMClient(model=judge_model) if (llm_client.is_configured() and judge_model) else (
-        llm_client if llm_client.is_configured() else None
+    llm_client = LLMClient.from_env("llm")
+    judge_client = LLMClient.from_env(
+        "judge",
+        exclude_provider=llm_client.provider if llm_client.is_configured() else None,
     )
+    if not judge_client.is_configured():
+        judge_client = llm_client if llm_client.is_configured() else None
+
+    if llm_client.is_configured():
+        smoke_check_client(llm_client, "generator")
+    if judge_client is not None and judge_client.is_configured():
+        smoke_check_client(judge_client, "judge")
 
     b_summary, b_rows = evaluate_engine("builtin", store, test_questions, frozen, builtin_client, judge_client)
     results: Dict[str, Any] = {"builtin": b_summary}
@@ -357,6 +413,11 @@ def run_generation_eval() -> None:
 
     if llm_client.is_configured():
         l_summary, l_rows = evaluate_engine("llm", store, test_questions, frozen, llm_client, judge_client)
+        l_summary["provider"] = llm_client.provider
+        l_summary["model"] = llm_client.model
+        if judge_client is not None and judge_client.is_configured():
+            l_summary["judge_provider"] = judge_client.provider
+            l_summary["judge_model"] = judge_client.model
         results["llm"] = l_summary
         export_rows = l_rows
     else:
