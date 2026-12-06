@@ -35,3 +35,6 @@ faiss_index.pkl
 # OS-specific
 .DS_Store
 Thumbs.db
+
+# Downloaded evaluation corpus PDFs (reproducibly fetched via eval/fetch_corpus.py)
+eval/corpus/*.pdf
