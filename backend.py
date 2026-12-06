@@ -9,6 +9,7 @@ and grounded LLM answer synthesis with page citations.
 import os
 import re
 import json
+import time
 import hashlib
 import logging
 from dataclasses import dataclass, asdict
@@ -18,7 +19,7 @@ import pymupdf
 import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer, CrossEncoder
-from settings import SETTINGS
+from settings import SETTINGS, resolve_provider_config
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -1258,36 +1259,88 @@ class BuiltinSynthesizer:
 # LLM Generation & Grounded Question Answering
 # ============================================================================
 
+_UNSET = object()
+
+
+def _extract_retry_after(exc: Exception) -> Optional[float]:
+    """Extracts Retry-After seconds from an HTTP/OpenAI client exception if present."""
+    resp = getattr(exc, "response", None)
+    headers = getattr(resp, "headers", None) if resp is not None else None
+    if not headers:
+        return None
+    raw = headers.get("retry-after") or headers.get("Retry-After")
+    if raw is None:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_rate_limit_error(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    if status == 429:
+        return True
+    msg = str(exc).lower()
+    return "429" in msg or "rate limit" in msg or "too many requests" in msg
+
+
 class LLMClient:
-    """Handles grounded answer generation with OpenAI-compatible APIs (OpenAI, Ollama, Groq, LM Studio)."""
+    """Handles grounded answer generation with OpenAI-compatible APIs (Groq, Gemini, NVIDIA, OpenRouter, OpenAI, Ollama)."""
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
+        api_key: Any = _UNSET,
         model: Optional[str] = None,
-        base_url: Optional[str] = None
+        base_url: Optional[str] = None,
+        provider: Optional[str] = None,
+        default_headers: Optional[Dict[str, str]] = None,
     ):
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
-        self.model = model or os.getenv("OPENAI_MODEL", DEFAULT_LLM_MODEL)
-        self.base_url = base_url or os.getenv("OPENAI_BASE_URL")
+        if api_key is _UNSET:
+            resolved = resolve_provider_config("llm")
+            self.provider = provider or resolved.provider
+            self.api_key = resolved.api_key
+            self.model = model or resolved.model
+            self.base_url = base_url if base_url is not None else resolved.base_url
+            self.default_headers = default_headers if default_headers is not None else dict(resolved.default_headers)
+        else:
+            self.provider = provider or "openai"
+            self.api_key = api_key
+            self.model = model or os.getenv("OPENAI_MODEL", DEFAULT_LLM_MODEL)
+            self.base_url = base_url or os.getenv("OPENAI_BASE_URL")
+            self.default_headers = dict(default_headers) if default_headers else {}
         self._client = None
+
+    @classmethod
+    def from_env(cls, role: str = "llm", exclude_provider: Optional[str] = None) -> "LLMClient":
+        """Constructs an LLMClient from .env/environment variables for 'llm' or 'judge'."""
+        resolved = resolve_provider_config(role, exclude_provider=exclude_provider)
+        return cls(
+            api_key=resolved.api_key,
+            model=resolved.model,
+            base_url=resolved.base_url,
+            provider=resolved.provider,
+            default_headers=dict(resolved.default_headers),
+        )
 
     def is_configured(self) -> bool:
         """Returns True if an API key is available or a local endpoint is specified."""
         if self.base_url and any(local in self.base_url for local in ("localhost", "127.0.0.1", "0.0.0.0")):
             return True
-        return bool(self.api_key and self.api_key.strip())
+        return bool(self.api_key and str(self.api_key).strip())
 
     def _get_client(self):
-        """Initializes OpenAI client with custom base_url if provided."""
+        """Initializes OpenAI client with custom base_url and optional headers if provided."""
         if self._client is None:
             if not self.is_configured():
-                raise LLMGenerationError("API key is missing. Set OPENAI_API_KEY or configure a local base URL.")
+                raise LLMGenerationError("API key is missing. Set a provider API key in .env or configure a local base URL.")
             from openai import OpenAI
-            effective_key = self.api_key.strip() if self.api_key and self.api_key.strip() else "local-no-key"
+            effective_key = str(self.api_key).strip() if self.api_key and str(self.api_key).strip() else "local-no-key"
             kwargs: Dict[str, Any] = {"api_key": effective_key}
             if self.base_url and self.base_url.strip():
                 kwargs["base_url"] = self.base_url.strip()
+            if self.default_headers:
+                kwargs["default_headers"] = dict(self.default_headers)
             self._client = OpenAI(**kwargs)
         return self._client
 
@@ -1362,12 +1415,25 @@ class LLMClient:
 
         try:
             client = self._get_client()
-            response = client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=0.1
-            )
-            answer_text = response.choices[0].message.content.strip()
+            response = None
+            max_attempts = 4
+            for attempt in range(max_attempts):
+                try:
+                    response = client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=0.1
+                    )
+                    break
+                except Exception as exc:
+                    if _is_rate_limit_error(exc) and attempt < max_attempts - 1:
+                        wait_s = _extract_retry_after(exc)
+                        if wait_s is None:
+                            wait_s = min(30.0, 2.0 ** (attempt + 1))
+                        time.sleep(wait_s)
+                        continue
+                    raise
+            answer_text = (response.choices[0].message.content or "").strip()
             citation_info = verify_citations(answer_text, retrieved_results)
 
             return RAGResponse(
