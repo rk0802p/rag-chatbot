@@ -543,14 +543,31 @@ def run_test() -> None:
 
 def run_quick() -> None:
     """Fast dev-subset check (ragas_paper, nist_csf2, fed_mpr_2024) for CI regression gate."""
+    frozen = json.loads(FROZEN_CONFIG_PATH.read_text(encoding="utf-8")) if FROZEN_CONFIG_PATH.exists() else {}
+    chunk_size = int(frozen.get("chunk_size", 800))
+    chunk_overlap = int(frozen.get("chunk_overlap", 150))
+    mode = str(frozen.get("mode", "hybrid"))
+    rerank = bool(frozen.get("rerank", False))
+    raw_weights = frozen.get("hybrid_weights")
+    hybrid_weights = tuple(float(w) for w in raw_weights) if raw_weights else None
+
     quick_docs = ["ragas_paper", "nist_csf2", "fed_mpr_2024"]
     dev_questions = [item for item in load_questions("dev") if item["doc_id"] in quick_docs]
     pages_by_doc = extract_corpus_pages(quick_docs)
-    store, _ = build_index(pages_by_doc, chunk_size=800, chunk_overlap=150)
-    res = evaluate_system(store, dev_questions, mode="hybrid", rerank=False)
+    store, _ = build_index(pages_by_doc, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+    res = evaluate_system(
+        store,
+        dev_questions,
+        mode=mode,
+        rerank=rerank,
+        hybrid_weights=hybrid_weights,
+    )
     r5 = res["metrics"]["recall@5"]["mean"]
     mrr = res["metrics"]["mrr"]["mean"]
-    print(f"[eval-quick] {len(dev_questions)} dev questions on 3 docs | Recall@5={r5:.3f} | MRR={mrr:.3f}")
+    print(
+        f"[eval-quick] {len(dev_questions)} dev questions on 3 docs "
+        f"({mode}, {chunk_size}/{chunk_overlap}) | Recall@5={r5:.3f} | MRR={mrr:.3f}"
+    )
     if FROZEN_CONFIG_PATH.exists():
         # Sanity gate: quick dev Recall@5 should stay >= 0.70
         if r5 < 0.70:
