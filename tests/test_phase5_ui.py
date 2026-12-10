@@ -146,3 +146,29 @@ def test_streamlit_apptest_sample_pdf_and_chat() -> None:
     assert not at.exception
     assert len(at.session_state["messages"]) == 2
     assert at.session_state["messages"][-1]["role"] == "assistant"
+
+
+def test_streamlit_apptest_provider_selection_with_resolved_provider(monkeypatch) -> None:
+    from settings import ResolvedProvider
+
+    fake_resolved = ResolvedProvider(
+        provider="groq",
+        api_key="gsk_test_dummy_key",
+        base_url="https://api.groq.com/openai/v1",
+        model="openai/gpt-oss-20b",
+        default_headers={"X-Test": "1"},
+    )
+    monkeypatch.setattr("settings.resolve_provider_config", lambda role="llm", exclude_provider=None: fake_resolved)
+
+    frontend_path = str(Path(__file__).resolve().parent.parent / "frontend.py")
+    at = AppTest.from_file(frontend_path, default_timeout=60)
+    at.run()
+    assert not at.exception
+
+    ai_select = [sb for sb in at.selectbox if sb.label == "AI Engine"][0]
+    ai_select.select("Auto (.env)").run()
+    assert not at.exception
+
+    ai_select = [sb for sb in at.selectbox if sb.label == "AI Engine"][0]
+    ai_select.select("Groq").run()
+    assert not at.exception
