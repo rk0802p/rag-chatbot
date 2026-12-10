@@ -725,3 +725,95 @@ def test_condense_query_elliptical_starters_and_standalone_guard():
     ]:
         assert condense_query(standalone, chat_history=history, llm_client=client) == standalone
         assert condense_query(standalone, chat_history=None, llm_client=client) == standalone
+
+
+def test_gate_invariance_rerank_false_all_four_modes():
+    """
+    With rerank=False, the new gate_score in query_pdf() equals the old
+    retrieved_results[0].score for all four retrieval modes (dense, bm25, rrf, hybrid),
+    so held-out RESULTS.md numbers remain valid without re-running the test split.
+    """
+    from unittest.mock import patch
+    from backend import DocumentChunk, FAISSVectorStore, LLMClient, query_pdf
+
+    store = FAISSVectorStore(dimension=4)
+    chunks = [
+        DocumentChunk(
+            text="alpha consensus protocol achieves sub-second finality",
+            chunk_id="c1",
+            document_id="doc1",
+            document_name="doc1.pdf",
+            page_number=1,
+            chunk_index=0,
+        ),
+        DocumentChunk(
+            text="beta storage engine uses immutable segments",
+            chunk_id="c2",
+            document_id="doc1",
+            document_name="doc1.pdf",
+            page_number=2,
+            chunk_index=1,
+        ),
+    ]
+    embeddings = np.array(
+        [
+            [0.9, 0.1, 0.0, 0.0],
+            [0.2, 0.8, 0.0, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    store.add_chunks(chunks, embeddings)
+
+    q_vec = np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+    client = LLMClient(api_key=None)
+
+    for mode in ("dense", "bm25", "rrf", "hybrid"):
+        results = store.similarity_search(
+            query_embedding=q_vec,
+            query_text="alpha consensus protocol",
+            top_k=2,
+            score_threshold=0.0,
+            mode=mode,
+            rerank=False,
+        )
+        assert results, f"Expected results for mode={mode}"
+        assert all(r.pool_max_first_stage_score is None for r in results)
+        assert all(r.first_stage_score == r.score for r in results)
+
+        gate_score = max(
+            float(
+                r.pool_max_first_stage_score
+                if r.pool_max_first_stage_score is not None
+                else (r.first_stage_score if r.first_stage_score is not None else r.score)
+            )
+            for r in results
+        )
+        old_score = results[0].score
+        assert gate_score == old_score
+
+        with patch("backend.EmbeddingManager.encode_query", return_value=q_vec), patch(
+            "backend.EmbeddingManager.encode_texts",
+            side_effect=lambda texts: np.ones((len(texts), 4), dtype=np.float32),
+        ):
+            pass_resp = query_pdf(
+                question="alpha consensus protocol",
+                vector_store=store,
+                top_k=2,
+                score_threshold=0.0,
+                llm_client=client,
+                mode=mode,
+                rerank=False,
+                answerability_threshold=old_score,
+            )
+            abstain_resp = query_pdf(
+                question="alpha consensus protocol",
+                vector_store=store,
+                top_k=2,
+                score_threshold=0.0,
+                llm_client=client,
+                mode=mode,
+                rerank=False,
+                answerability_threshold=old_score + 0.001,
+            )
+        assert pass_resp.abstained is False
+        assert abstain_resp.abstained is True
