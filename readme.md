@@ -131,7 +131,7 @@ The app works out-of-the-box with **zero API keys** via `BuiltinSynthesizer` and
 
 Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on `ubuntu-latest` (Python `3.11`, zero API secrets required):
 - **Lint**: `ruff check .`
-- **Tests & Coverage**: `pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80` (**90 passed**, **89% total coverage** locally)
+- **Tests & Coverage**: `pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80` (**99 passed**, **89% total coverage** locally)
 - **Offline Smoke Eval**: `evaluate_rag.py` + `eval_golden_set.py` (with `BuiltinSynthesizer`)
 - **Docker Build**: `docker build .` via Buildx (`python:3.11-slim`, CPU-only PyTorch wheels, non-root `appuser`)
 - **Manual Corpus Gate (`workflow_dispatch`)**: `eval.fetch_corpus` + `eval.run_eval --mode quick`
@@ -161,7 +161,7 @@ rag-chatbot/
 ├── config/frozen.json          # Dev-tuned retrieval & gate parameters
 ├── samples/                    # Bundled sample PDFs + CC BY 4.0 / Public Domain attribution
 ├── eval/                       # Real-corpus evaluation, bootstrap CIs, LLM judge, injection suite
-├── tests/                      # 90 unit, regression, eval-metric, generation, and AppTest tests
+├── tests/                      # 99 unit, regression, eval-metric, generation, and AppTest tests
 ├── docs/                       # ARCHITECTURE.md, RESUME_BULLETS.md, DEMO_SCRIPT.md, WORKLOG.md, assets/
 ├── Dockerfile                  # Multi-stage python:3.11-slim CPU-only non-root container
 ├── docker-compose.yml          # Local 1-command run with persistent hf_cache volume

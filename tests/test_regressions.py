@@ -4,6 +4,7 @@ Regression and property-based tests for Phase 2 bug fixes.
 
 import os
 from unittest.mock import MagicMock, patch
+import numpy as np
 import pytest
 from hypothesis import given, settings as hyp_settings, strategies as st
 
@@ -448,3 +449,371 @@ def test_answerability_gate_refusal_and_passthrough():
     assert ok_resp.abstained is False
     assert ok_resp.is_grounded is True
     assert "Multi-Raft" in ok_resp.answer
+
+
+def test_settings_loads_frozen_json(monkeypatch) -> None:
+    from settings import load_settings
+
+    for var in (
+        "CHUNK_SIZE",
+        "CHUNK_OVERLAP",
+        "RAG_RETRIEVAL_MODE",
+        "RAG_RERANK",
+        "RAG_ANSWERABILITY_THRESHOLD",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    loaded = load_settings()
+    assert loaded.chunk_size == 1200
+    assert loaded.chunk_overlap == 225
+    assert loaded.retrieval_mode == "hybrid"
+    assert loaded.rerank is False
+    assert loaded.hybrid_weights == (0.45, 0.4, 0.15)
+    assert loaded.answerability_threshold == 0.65
+
+
+def test_settings_env_overrides_frozen_json(monkeypatch) -> None:
+    from settings import load_settings
+
+    monkeypatch.setenv("CHUNK_SIZE", "512")
+    monkeypatch.setenv("CHUNK_OVERLAP", "64")
+    monkeypatch.setenv("RAG_RETRIEVAL_MODE", "rrf")
+    monkeypatch.setenv("RAG_RERANK", "true")
+    monkeypatch.setenv("RAG_ANSWERABILITY_THRESHOLD", "0.55")
+
+    loaded = load_settings()
+    assert loaded.chunk_size == 512
+    assert loaded.chunk_overlap == 64
+    assert loaded.retrieval_mode == "rrf"
+    assert loaded.rerank is True
+    assert loaded.answerability_threshold == 0.55
+
+
+def test_settings_missing_and_malformed_frozen_json_fallback(tmp_path, monkeypatch, caplog) -> None:
+    from settings import load_settings
+
+    for var in ("CHUNK_SIZE", "CHUNK_OVERLAP", "RAG_RETRIEVAL_MODE", "RAG_RERANK", "RAG_ANSWERABILITY_THRESHOLD"):
+        monkeypatch.delenv(var, raising=False)
+
+    missing_path = tmp_path / "does_not_exist.json"
+    with caplog.at_level("WARNING"):
+        fallback_missing = load_settings(frozen_path=missing_path)
+    assert fallback_missing.chunk_size == 800
+    assert fallback_missing.chunk_overlap == 150
+    assert "not found" in caplog.text.lower()
+
+    caplog.clear()
+    bad_path = tmp_path / "bad_frozen.json"
+    bad_path.write_text("{not valid json", encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        fallback_bad = load_settings(frozen_path=bad_path)
+    assert fallback_bad.chunk_size == 800
+    assert fallback_bad.chunk_overlap == 150
+    assert "failed to parse" in caplog.text.lower()
+
+
+def test_query_pdf_forwards_retrieval_mode_to_similarity_search() -> None:
+    store = MagicMock(spec=FAISSVectorStore)
+    store.similarity_search.return_value = []
+    client = LLMClient(api_key=None)
+
+    with patch("backend.EmbeddingManager.encode_query", return_value=np.zeros((1, 384), dtype=np.float32)):
+        query_pdf(
+            question="What is the protocol?",
+            vector_store=store,
+            llm_client=client,
+            mode="rrf",
+        )
+
+    store.similarity_search.assert_called_once()
+    _, kwargs = store.similarity_search.call_args
+    assert kwargs["mode"] == "rrf"
+
+
+def test_settings_invalid_retrieval_mode_falls_back_with_warning(monkeypatch, caplog) -> None:
+    from settings import load_settings
+
+    monkeypatch.setenv("RAG_RETRIEVAL_MODE", "invalid_mode")
+    with caplog.at_level("WARNING"):
+        loaded = load_settings()
+    assert loaded.retrieval_mode == "hybrid"
+    assert "invalid rag_retrieval_mode" in caplog.text.lower()
+
+
+def test_rerank_preserves_first_stage_score_and_gate_decision() -> None:
+    from backend import RerankerManager
+
+    chunk_high = DocumentChunk(
+        text="Project Nebula uses Multi-Raft consensus with 150ms heartbeats.",
+        chunk_id="c1",
+        document_id="doc1",
+        document_name="nebula.pdf",
+        page_number=1,
+        chunk_index=0,
+    )
+    chunk_low = DocumentChunk(
+        text="Secondary note about deployment.",
+        chunk_id="c2",
+        document_id="doc1",
+        document_name="nebula.pdf",
+        page_number=2,
+        chunk_index=1,
+    )
+
+    # (b) first_stage_score is preserved after RerankerManager.rerank
+    first_stage_items = [
+        RetrievalResult(chunk=chunk_high, score=0.72, first_stage_score=0.72),
+        RetrievalResult(chunk=chunk_low, score=0.55, first_stage_score=0.55),
+    ]
+    fake_reranker = MagicMock()
+    # Give chunk_low a higher logit so reranking reorders them
+    fake_reranker.predict.return_value = [0.2, 2.5]
+    with patch.object(RerankerManager, "get_reranker", return_value=fake_reranker):
+        reranked = RerankerManager.rerank("consensus", first_stage_items, top_k=2)
+
+    assert reranked[0].chunk.chunk_id == "c2"
+    assert reranked[0].first_stage_score == 0.55
+    assert reranked[0].score > 0.9
+    assert reranked[1].chunk.chunk_id == "c1"
+    assert reranked[1].first_stage_score == 0.72
+
+    # (a) Same retrieval gives same abstain/answer decision for rerank=True vs rerank=False
+    store = MagicMock(spec=FAISSVectorStore)
+    store.similarity_search.side_effect = lambda **kw: reranked if kw.get("rerank") else first_stage_items
+    client = LLMClient(api_key=None)
+    with patch("backend.EmbeddingManager.encode_query", return_value=np.zeros((1, 384), dtype=np.float32)):
+        resp_no_rerank = query_pdf(
+            question="What consensus does Nebula use?",
+            vector_store=store,
+            llm_client=client,
+            rerank=False,
+            answerability_threshold=0.65,
+        )
+        resp_rerank = query_pdf(
+            question="What consensus does Nebula use?",
+            vector_store=store,
+            llm_client=client,
+            rerank=True,
+            answerability_threshold=0.65,
+        )
+    assert resp_no_rerank.abstained is False
+    assert resp_rerank.abstained is False
+
+    # (c) Reranker score > 0.65 but first-stage score < 0.65 still abstains
+    low_first_stage = [RetrievalResult(chunk=chunk_low, score=0.50, first_stage_score=0.50)]
+    fake_reranker.predict.return_value = [3.0]  # sigmoid(3.0) ~= 0.9526 > 0.65
+    with patch.object(RerankerManager, "get_reranker", return_value=fake_reranker):
+        reranked_low = RerankerManager.rerank("off topic", low_first_stage, top_k=1)
+    assert reranked_low[0].score > 0.9
+    assert reranked_low[0].first_stage_score == 0.50
+
+    store.similarity_search.side_effect = None
+    store.similarity_search.return_value = reranked_low
+    with patch("backend.EmbeddingManager.encode_query", return_value=np.zeros((1, 384), dtype=np.float32)):
+        abstain_resp = query_pdf(
+            question="Off-topic question?",
+            vector_store=store,
+            llm_client=client,
+            rerank=True,
+            answerability_threshold=0.65,
+        )
+    assert abstain_resp.abstained is True
+    assert abstain_resp.is_grounded is False
+
+
+def test_rerank_gate_uses_same_top_k_first_stage_pool():
+    """
+    When rerank=True fetches a larger candidate pool (e.g. candidate_k > top_k) and
+    demotes the top first-stage hit out of the final top_k, the answerability gate
+    must still evaluate the same top_k first-stage pool as rerank=False.
+    """
+    store = FAISSVectorStore(dimension=4)
+    chunks = [
+        DocumentChunk(chunk_id="c1", document_id="doc1", document_name="s.pdf", page_number=1, chunk_index=0, text="alpha consensus protocol"),
+        DocumentChunk(chunk_id="c2", document_id="doc1", document_name="s.pdf", page_number=2, chunk_index=1, text="beta storage engine"),
+        DocumentChunk(chunk_id="c3", document_id="doc1", document_name="s.pdf", page_number=3, chunk_index=2, text="gamma network layer"),
+    ]
+    embeddings = np.array(
+        [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.4, 0.9, 0.0, 0.0],
+            [0.3, 0.95, 0.0, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True)
+    store.add_chunks(chunks, embeddings)
+
+    query_vec = np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+    fake_reranker = MagicMock()
+    # Cross-encoder demotes c1 (-2.0) below c2 (3.0) and c3 (2.5)
+    fake_reranker.predict.return_value = [-2.0, 3.0, 2.5]
+
+    client = LLMClient(api_key=None)
+    with patch("backend.EmbeddingManager.encode_query", return_value=query_vec), patch(
+        "backend.EmbeddingManager.encode_texts",
+        side_effect=lambda texts: np.ones((len(texts), 4), dtype=np.float32),
+    ), patch(
+        "backend.RerankerManager.get_reranker", return_value=fake_reranker
+    ):
+        resp_no_rerank = query_pdf(
+            question="alpha consensus protocol",
+            vector_store=store,
+            top_k=1,
+            score_threshold=0.0,
+            llm_client=client,
+            mode="dense",
+            rerank=False,
+            answerability_threshold=0.65,
+        )
+        resp_rerank = query_pdf(
+            question="alpha consensus protocol",
+            vector_store=store,
+            top_k=1,
+            score_threshold=0.0,
+            llm_client=client,
+            mode="dense",
+            rerank=True,
+            answerability_threshold=0.65,
+        )
+
+    assert resp_no_rerank.sources[0].chunk.chunk_id == "c1"
+    assert resp_rerank.sources[0].chunk.chunk_id == "c2"
+    assert resp_no_rerank.abstained is False
+    assert resp_rerank.abstained is False
+    assert resp_rerank.sources[0].pool_max_first_stage_score == resp_no_rerank.sources[0].first_stage_score
+
+
+def test_condense_query_elliptical_starters_and_standalone_guard():
+    """
+    Offline condense_query() rewrites short (<=6 words), deictic/pronoun, or
+    anaphoric ("a specific one") follow-ups while leaving >6-word standalone
+    questions (including "Which method..." / "Which one..." / "What about...")
+    unchanged.
+    """
+    from backend import condense_query
+
+    client = LLMClient(api_key=None)
+    history = [
+        {"role": "user", "content": "How does RAGAS evaluate generated answers?"},
+        {"role": "assistant", "content": "It uses faithfulness and answer relevance."},
+    ]
+
+    # Elliptical follow-ups (<=6 words, pronoun/deictic, or "a specific one") should be condensed
+    for q in [
+        "Which method?",
+        "What about its latency?",
+        "What about the second stage?",
+        "Which option is faster?",
+        "Which approach does this framework use for chunking?",
+        "Which method does it use for faithfulness?",
+        "How do I disable a specific one at invocation time?",
+    ]:
+        rewritten = condense_query(q, chat_history=history, llm_client=client)
+        assert rewritten.startswith("How does RAGAS evaluate generated answers?")
+        assert q in rewritten
+
+    # Standalone >6-word questions (without deictic/pronoun terms) must NOT be rewritten
+    for standalone in [
+        "Which method does NIST CSF 2.0 recommend for supply chain?",
+        "Which method in the paper handles long contexts?",
+        "Which one of the RAGAS metrics measures factual consistency?",
+        "Which one of the Federal Reserve targets applies to inflation?",
+        "Which model in the benchmark achieves the lowest perplexity?",
+        "What about Federal Reserve policy in the 2024 report?",
+        "What about NIST SP 800-53 controls for access?",
+    ]:
+        assert condense_query(standalone, chat_history=history, llm_client=client) == standalone
+        assert condense_query(standalone, chat_history=None, llm_client=client) == standalone
+
+
+def test_gate_invariance_rerank_false_all_four_modes():
+    """
+    With rerank=False, the new gate_score in query_pdf() equals the old
+    retrieved_results[0].score for all four retrieval modes (dense, bm25, rrf, hybrid),
+    so held-out RESULTS.md numbers remain valid without re-running the test split.
+    """
+    from unittest.mock import patch
+    from backend import DocumentChunk, FAISSVectorStore, LLMClient, query_pdf
+
+    store = FAISSVectorStore(dimension=4)
+    chunks = [
+        DocumentChunk(
+            text="alpha consensus protocol achieves sub-second finality",
+            chunk_id="c1",
+            document_id="doc1",
+            document_name="doc1.pdf",
+            page_number=1,
+            chunk_index=0,
+        ),
+        DocumentChunk(
+            text="beta storage engine uses immutable segments",
+            chunk_id="c2",
+            document_id="doc1",
+            document_name="doc1.pdf",
+            page_number=2,
+            chunk_index=1,
+        ),
+    ]
+    embeddings = np.array(
+        [
+            [0.9, 0.1, 0.0, 0.0],
+            [0.2, 0.8, 0.0, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    store.add_chunks(chunks, embeddings)
+
+    q_vec = np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+    client = LLMClient(api_key=None)
+
+    for mode in ("dense", "bm25", "rrf", "hybrid"):
+        results = store.similarity_search(
+            query_embedding=q_vec,
+            query_text="alpha consensus protocol",
+            top_k=2,
+            score_threshold=0.0,
+            mode=mode,
+            rerank=False,
+        )
+        assert results, f"Expected results for mode={mode}"
+        assert all(r.pool_max_first_stage_score is None for r in results)
+        assert all(r.first_stage_score == r.score for r in results)
+
+        gate_score = max(
+            float(
+                r.pool_max_first_stage_score
+                if r.pool_max_first_stage_score is not None
+                else (r.first_stage_score if r.first_stage_score is not None else r.score)
+            )
+            for r in results
+        )
+        old_score = results[0].score
+        assert gate_score == old_score
+
+        with patch("backend.EmbeddingManager.encode_query", return_value=q_vec), patch(
+            "backend.EmbeddingManager.encode_texts",
+            side_effect=lambda texts: np.ones((len(texts), 4), dtype=np.float32),
+        ):
+            pass_resp = query_pdf(
+                question="alpha consensus protocol",
+                vector_store=store,
+                top_k=2,
+                score_threshold=0.0,
+                llm_client=client,
+                mode=mode,
+                rerank=False,
+                answerability_threshold=old_score,
+            )
+            abstain_resp = query_pdf(
+                question="alpha consensus protocol",
+                vector_store=store,
+                top_k=2,
+                score_threshold=0.0,
+                llm_client=client,
+                mode=mode,
+                rerank=False,
+                answerability_threshold=old_score + 0.001,
+            )
+        assert pass_resp.abstained is False
+        assert abstain_resp.abstained is True
