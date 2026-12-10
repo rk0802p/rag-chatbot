@@ -6,11 +6,16 @@ and upload defaults across backend, frontend, and evaluation scripts.
 """
 
 from dataclasses import dataclass, field
+import json
+import logging
 import os
-from typing import Dict, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
 from dotenv import load_dotenv
 
 load_dotenv()
+logger = logging.getLogger(__name__)
+FROZEN_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "frozen.json"
 
 
 @dataclass(frozen=True)
@@ -169,15 +174,63 @@ class Settings:
     similarity_threshold: float = 0.2
     answerability_threshold: float = 0.65
     retrieval_mode: str = "hybrid"
+    rerank: bool = False
+    hybrid_weights: Tuple[float, float, float] = (0.45, 0.4, 0.15)
     rrf_k: int = 60
 
     max_upload_size_mb: int = 25
     ocr_dpi: int = 130
 
 
-def load_settings() -> Settings:
-    """Loads Settings from environment variables with consistent defaults."""
+def load_frozen_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Loads frozen retrieval/gate defaults from config/frozen.json with safe fallback."""
+    target = Path(config_path) if config_path is not None else FROZEN_CONFIG_PATH
+    if not target.exists():
+        logger.warning(f"Frozen config not found at '{target}'; falling back to built-in defaults.")
+        return {}
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            logger.warning(f"Frozen config at '{target}' is not a JSON object; falling back to built-in defaults.")
+            return {}
+        return data
+    except Exception as exc:
+        logger.warning(f"Failed to parse frozen config at '{target}': {exc}; falling back to built-in defaults.")
+        return {}
+
+
+def load_settings(frozen_path: Optional[Path] = None) -> Settings:
+    """Loads Settings from config/frozen.json with environment variable overrides."""
     resolved = resolve_provider_config("llm")
+    frozen = load_frozen_config(frozen_path)
+
+    raw_weights = frozen.get("hybrid_weights", (0.45, 0.4, 0.15))
+    if isinstance(raw_weights, (list, tuple)) and len(raw_weights) == 3:
+        hybrid_weights = (float(raw_weights[0]), float(raw_weights[1]), float(raw_weights[2]))
+    else:
+        hybrid_weights = (0.45, 0.4, 0.15)
+
+    env_rerank = os.getenv("RAG_RERANK", "").strip().lower()
+    if env_rerank in ("1", "true", "yes", "on"):
+        rerank = True
+    elif env_rerank in ("0", "false", "no", "off"):
+        rerank = False
+    else:
+        rerank = bool(frozen.get("rerank", False))
+
+    valid_modes = {"hybrid", "dense", "bm25", "rrf"}
+    frozen_mode = str(frozen.get("mode", "hybrid")).strip().lower()
+    if frozen_mode not in valid_modes:
+        frozen_mode = "hybrid"
+    raw_mode = os.getenv("RAG_RETRIEVAL_MODE", frozen_mode).strip().lower()
+    if raw_mode not in valid_modes:
+        logger.warning(
+            f"Invalid RAG_RETRIEVAL_MODE '{raw_mode}'; falling back to '{frozen_mode}'."
+        )
+        retrieval_mode = frozen_mode
+    else:
+        retrieval_mode = raw_mode
+
     return Settings(
         embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
         reranker_model=os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"),
@@ -185,12 +238,16 @@ def load_settings() -> Settings:
         llm_model=resolved.model,
         openai_api_key=resolved.api_key,
         openai_base_url=resolved.base_url,
-        chunk_size=int(os.getenv("CHUNK_SIZE", "800")),
-        chunk_overlap=int(os.getenv("CHUNK_OVERLAP", "150")),
+        chunk_size=int(os.getenv("CHUNK_SIZE", str(frozen.get("chunk_size", 800)))),
+        chunk_overlap=int(os.getenv("CHUNK_OVERLAP", str(frozen.get("chunk_overlap", 150)))),
         top_k=int(os.getenv("RAG_TOP_K", "4")),
         similarity_threshold=float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.2")),
-        answerability_threshold=float(os.getenv("RAG_ANSWERABILITY_THRESHOLD", "0.65")),
-        retrieval_mode=os.getenv("RAG_RETRIEVAL_MODE", "hybrid"),
+        answerability_threshold=float(
+            os.getenv("RAG_ANSWERABILITY_THRESHOLD", str(frozen.get("answerability_threshold", 0.65)))
+        ),
+        retrieval_mode=retrieval_mode,
+        rerank=rerank,
+        hybrid_weights=hybrid_weights,
         rrf_k=int(os.getenv("RAG_RRF_K", "60")),
         max_upload_size_mb=int(os.getenv("MAX_UPLOAD_SIZE_MB", "25")),
         ocr_dpi=int(os.getenv("OCR_DPI", "130")),
