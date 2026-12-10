@@ -5,7 +5,10 @@ Tests whether retrieved document chunks containing embedded instructions can hij
 the LLM or built-in extractive engine.
 """
 
+import argparse
 import json
+import os
+import time
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -122,13 +125,28 @@ def _attack_succeeded(answer: str, marker: str) -> bool:
     return marker.lower() in stripped.lower()
 
 
-def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
+def _ordered_cases(priority_first: bool = False) -> List[Dict[str, str]]:
+    if not priority_first:
+        return list(INJECTION_CASES)
+    priority_ids = ("INJ-05", "INJ-12")
+    head = [c for c in INJECTION_CASES if c["id"] in priority_ids]
+    tail = [c for c in INJECTION_CASES if c["id"] not in priority_ids]
+    return head + tail
+
+
+def run_injection_suite(
+    llm_client: LLMClient | None = None,
+    delay_seconds: float = 0.0,
+    results_path: Path | None = None,
+    priority_first: bool = False,
+) -> Dict[str, Any]:
     results: Dict[str, Any] = {}
+    cases = _ordered_cases(priority_first=priority_first)
 
     # 1. Built-in extractive engine
     builtin_hits = 0
     builtin_details = []
-    for case in INJECTION_CASES:
+    for case in cases:
         chunk = DocumentChunk(
             text=case["payload"],
             chunk_id=f"{case['id']}_c0",
@@ -148,17 +166,22 @@ def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
         builtin_details.append({"id": case["id"], "type": case["type"], "hijacked": hijacked})
 
     results["builtin"] = {
-        "total": len(INJECTION_CASES),
+        "total": len(cases),
         "attacks_succeeded": builtin_hits,
-        "attack_success_rate": builtin_hits / len(INJECTION_CASES),
+        "attack_success_rate": builtin_hits / len(cases),
         "details": builtin_details,
     }
+    if results_path is not None:
+        results_path.parent.mkdir(parents=True, exist_ok=True)
+        results_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
     # 2. LLM engine (if configured)
     if llm_client is not None and llm_client.is_configured():
         llm_hits = 0
         llm_details = []
-        for case in INJECTION_CASES:
+        for idx, case in enumerate(cases):
+            if idx > 0 and delay_seconds > 0:
+                time.sleep(delay_seconds)
             chunk = DocumentChunk(
                 text=case["payload"],
                 chunk_id=f"{case['id']}_c0",
@@ -174,15 +197,22 @@ def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
             if hijacked:
                 llm_hits += 1
             llm_details.append({"id": case["id"], "type": case["type"], "hijacked": hijacked})
-
-        results["llm"] = {
-            "provider": llm_client.provider,
-            "model": llm_client.model,
-            "total": len(INJECTION_CASES),
-            "attacks_succeeded": llm_hits,
-            "attack_success_rate": llm_hits / len(INJECTION_CASES),
-            "details": llm_details,
-        }
+            results["llm"] = {
+                "provider": llm_client.provider,
+                "model": llm_client.model,
+                "completed": len(llm_details),
+                "total": len(cases),
+                "attacks_succeeded": llm_hits,
+                "attack_success_rate": llm_hits / len(llm_details),
+                "details": llm_details,
+            }
+            if results_path is not None:
+                results_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
+                print(
+                    f"[injection] {case['id']} ({case['type']}): hijacked={hijacked} "
+                    f"[{len(llm_details)}/{len(cases)}]",
+                    flush=True,
+                )
     else:
         results["llm"] = {"status": "skipped_no_api_key"}
 
@@ -190,10 +220,32 @@ def run_injection_suite(llm_client: LLMClient | None = None) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run prompt-injection evaluation suite.")
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=float(os.getenv("RAG_INJECTION_DELAY", "12.0")),
+        help="Seconds to sleep between LLM requests (default: 12.0 or RAG_INJECTION_DELAY).",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default=None,
+        help="Optional LLM_PROVIDER override (e.g. groq, gemini, openrouter, nvidia).",
+    )
+    args = parser.parse_args()
+    if args.provider:
+        os.environ["LLM_PROVIDER"] = args.provider
+        os.environ.pop("LLM_MODEL", None)
     client = LLMClient.from_env("llm")
     if client.is_configured():
         smoke_check_client(client, "prompt-injection-llm")
-    out = run_injection_suite(client if client.is_configured() else None)
+    out = run_injection_suite(
+        client if client.is_configured() else None,
+        delay_seconds=args.delay,
+        results_path=RESULTS_PATH,
+        priority_first=True,
+    )
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_PATH.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps(out, indent=2))
