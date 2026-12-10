@@ -1593,6 +1593,14 @@ _FOLLOWUP_PRONOUN_RE = re.compile(
     r"\b(it|its|they|their|them|this|that|these|those|he|she|his|her|former|latter|above|same)\b",
     re.IGNORECASE,
 )
+_ELLIPTICAL_STARTER_RE = re.compile(
+    r"^(which\s+(?:method|one|ones|approach|option|model|metric|step|stage|section|tool|framework|organization|agency|standard)|"
+    r"what\s+about|how\s+about|"
+    r"and\s+(?:what|how|which|why|when|where))\b",
+    re.IGNORECASE,
+)
+_ELLIPTICAL_ONE_RE = re.compile(r"\b(?:a\s+specific|each|another|the\s+other)\s+one\b", re.IGNORECASE)
+_NAMED_ENTITY_RE = re.compile(r"\b(?:[A-Z][a-z]+(?:\s+[A-Z0-9][A-Za-z0-9.\-]*)+|[A-Z]{2,}(?:-\d+)?)\b")
 
 
 def condense_query(
@@ -1646,7 +1654,23 @@ def condense_query(
         "",
     )
     if last_user_q and last_user_q.lower() != clean_q.lower():
-        if len(clean_q.split()) <= 6 or _FOLLOWUP_PRONOUN_RE.search(clean_q):
+        has_elliptical_starter = bool(_ELLIPTICAL_STARTER_RE.match(clean_q))
+        if has_elliptical_starter:
+            # Guard against rewriting standalone topic-switch questions that start with
+            # "Which method..." / "What about..." but introduce a new named entity/acronym.
+            new_entities = {
+                m.group(0).lower()
+                for m in _NAMED_ENTITY_RE.finditer(clean_q)
+                if m.group(0).lower() not in last_user_q.lower()
+            }
+            if new_entities and len(clean_q.split()) > 6:
+                has_elliptical_starter = False
+        if (
+            len(clean_q.split()) <= 6
+            or _FOLLOWUP_PRONOUN_RE.search(clean_q)
+            or _ELLIPTICAL_ONE_RE.search(clean_q)
+            or has_elliptical_starter
+        ):
             return f"{last_user_q} {clean_q}"
     return clean_q
 

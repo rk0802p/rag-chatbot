@@ -682,3 +682,45 @@ def test_rerank_gate_uses_same_top_k_first_stage_pool():
     assert resp_no_rerank.abstained is False
     assert resp_rerank.abstained is False
     assert resp_rerank.sources[0].pool_max_first_stage_score == resp_no_rerank.sources[0].first_stage_score
+
+
+def test_condense_query_elliptical_starters_and_standalone_guard():
+    """
+    Offline condense_query() rewrites elliptical follow-ups ("which method", "which one",
+    "what about", "a specific one") while leaving standalone questions starting with
+    those phrases unchanged when no prior context is needed.
+    """
+    from backend import condense_query
+
+    client = LLMClient(api_key=None)
+    history = [
+        {"role": "user", "content": "How does RAGAS evaluate generated answers?"},
+        {"role": "assistant", "content": "It uses faithfulness and answer relevance."},
+    ]
+
+    # Elliptical follow-ups > 6 words without pronouns should be condensed
+    for q in [
+        "Which method does the paper use for faithfulness?",
+        "Which one achieved the highest score in the experiment?",
+        "What about the second stage of the pipeline?",
+        "How do I disable a specific one at invocation time?",
+    ]:
+        rewritten = condense_query(q, chat_history=history, llm_client=client)
+        assert rewritten.startswith("How does RAGAS evaluate generated answers?")
+        assert q in rewritten
+
+    # Standalone questions starting with those phrases must NOT be wrongly rewritten
+    standalone_no_hist = "Which method does NIST CSF 2.0 recommend for supply chain?"
+    assert condense_query(standalone_no_hist, chat_history=None, llm_client=client) == standalone_no_hist
+
+    standalone_topic_switch = "Which method in NIST CSF 2.0 addresses supply chain risk?"
+    assert condense_query(standalone_topic_switch, chat_history=history, llm_client=client) == standalone_topic_switch
+
+    standalone_which_one = "Which one of the Federal Reserve targets applies to inflation?"
+    assert condense_query(standalone_which_one, chat_history=history, llm_client=client) == standalone_which_one
+
+    standalone_what_about = "What about Federal Reserve policy in the 2024 report?"
+    assert condense_query(standalone_what_about, chat_history=history, llm_client=client) == standalone_what_about
+
+    standalone_what_about_acronym = "What about NIST SP 800-53 controls for access?"
+    assert condense_query(standalone_what_about_acronym, chat_history=history, llm_client=client) == standalone_what_about_acronym
