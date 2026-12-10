@@ -42,6 +42,7 @@ Every miss (`Recall@5 < 1.0`) on the 38 answerable questions in the held-out `te
 1. **Title / Running-Header Boilerplate Hijack (7/16 misses, 43.8%)**
    - *Why it happens:* PDFs repeat document titles and section names in running headers/footers and front-matter TOCs. `hybrid` applies per-query `overlap_ratio` + BM25 on those repeated title words, allowing pp. 2–3 to outscore the actual answer page. Notice `rrf` (`R@5 = 0.645` vs `hybrid` `0.605`) and `bm25` (`MRR = 0.565`) were less hurt on `nist_ai_600_1` (`rrf` `R@5 = 0.692` vs `hybrid` `0.615`).
    - *Concrete fix:* Strip repeated top/bottom header/footer lines across pages during `PDFProcessor.extract_pages` (lines appearing on `>= 50%` of pages) and dampen `overlap_ratio` on high-document-frequency terms (or use IDF-weighted overlap).
+   - *Status:* Implemented, inconclusive on dev: dev has no `nist_ai_600_1`, and the gate shift was one question (`6/12 -> 5/12`). Reverted; needs evaluation on a corpus that exercises it.
 
 2. **OCR Word-Fusion Noise (`RapidOCR` at 130 DPI) (4/16 misses, 25.0%)**
    - *Why it happens:* On dense government PDFs (`NIST SP 800-171r3`), `RapidOCR` merges adjacent words (`derivedfrom`, `ProtectingControlledUnclassifiedInformation`), breaking whitespace tokenization in both BM25 and the 80% token-coverage evaluator.
