@@ -34,6 +34,8 @@ DEFAULT_CHUNK_OVERLAP = SETTINGS.chunk_overlap
 DEFAULT_TOP_K = SETTINGS.top_k
 DEFAULT_SIMILARITY_THRESHOLD = SETTINGS.similarity_threshold
 DEFAULT_ANSWERABILITY_THRESHOLD = SETTINGS.answerability_threshold
+DEFAULT_RETRIEVAL_MODE = SETTINGS.retrieval_mode
+DEFAULT_HYBRID_WEIGHTS = SETTINGS.hybrid_weights
 MAX_UPLOAD_SIZE_MB = SETTINGS.max_upload_size_mb
 PDF_MAGIC_BYTES = b"%PDF-"
 
@@ -89,6 +91,8 @@ class RetrievalResult:
     """Retrieved chunk bundled with its similarity score."""
     chunk: DocumentChunk
     score: float
+    first_stage_score: Optional[float] = None
+    pool_max_first_stage_score: Optional[float] = None
 
 
 @dataclass
@@ -482,7 +486,13 @@ class RerankerManager:
 
         reranked.sort(key=lambda x: x[1], reverse=True)
         return [
-            RetrievalResult(chunk=res.chunk, score=round(score, 4))
+            RetrievalResult(
+                chunk=res.chunk,
+                score=round(score, 4),
+                first_stage_score=(
+                    res.first_stage_score if res.first_stage_score is not None else res.score
+                ),
+            )
             for res, score in reranked[:top_k]
         ]
 
@@ -764,7 +774,21 @@ class FAISSVectorStore:
                 filter_document_ids=filter_document_ids,
                 hybrid_weights=hybrid_weights,
             )
-            return RerankerManager.rerank(query_text.strip(), candidates, top_k=top_k)
+            # Record the max first-stage score over the top_k non-reranked pool so
+            # query_pdf()'s answerability gate evaluates the exact same pool whether
+            # rerank=True or False, even if reranking promotes candidates outside top_k.
+            pool_max = (
+                max(
+                    float(c.first_stage_score if c.first_stage_score is not None else c.score)
+                    for c in candidates[:top_k]
+                )
+                if candidates
+                else None
+            )
+            reranked = RerankerManager.rerank(query_text.strip(), candidates, top_k=top_k)
+            for res in reranked:
+                res.pool_max_first_stage_score = pool_max
+            return reranked
 
         valid_modes = {"hybrid", "dense", "bm25", "rrf"}
         if mode not in valid_modes:
@@ -782,9 +806,11 @@ class FAISSVectorStore:
                 if allowed_ids is not None and self.chunks[idx].document_id not in allowed_ids:
                     continue
                 if score >= score_threshold:
+                    s_val = float(score)
                     results.append(RetrievalResult(
                         chunk=self.chunks[idx],
-                        score=float(score)
+                        score=s_val,
+                        first_stage_score=s_val,
                     ))
                     if len(results) >= top_k:
                         break
@@ -809,7 +835,11 @@ class FAISSVectorStore:
                 reverse=True
             )
             return [
-                RetrievalResult(chunk=self.chunks[idx], score=round(norm_score, 4))
+                RetrievalResult(
+                    chunk=self.chunks[idx],
+                    score=round(norm_score, 4),
+                    first_stage_score=round(norm_score, 4),
+                )
                 for idx, norm_score in ranked[:top_k]
                 if norm_score >= score_threshold
             ]
@@ -857,7 +887,11 @@ class FAISSVectorStore:
 
             rrf_scored.sort(key=lambda x: x[1], reverse=True)
             return [
-                RetrievalResult(chunk=self.chunks[idx], score=round(score, 4))
+                RetrievalResult(
+                    chunk=self.chunks[idx],
+                    score=round(score, 4),
+                    first_stage_score=round(score, 4),
+                )
                 for idx, score in rrf_scored[:top_k]
             ]
 
@@ -937,7 +971,11 @@ class FAISSVectorStore:
         scored_candidates.sort(key=lambda x: x[1], reverse=True)
 
         results = [
-            RetrievalResult(chunk=self.chunks[idx], score=round(score, 3))
+            RetrievalResult(
+                chunk=self.chunks[idx],
+                score=round(score, 3),
+                first_stage_score=round(score, 3),
+            )
             for idx, score in scored_candidates[:top_k]
         ]
         return results
@@ -1555,6 +1593,7 @@ _FOLLOWUP_PRONOUN_RE = re.compile(
     r"\b(it|its|they|their|them|this|that|these|those|he|she|his|her|former|latter|above|same)\b",
     re.IGNORECASE,
 )
+_ELLIPTICAL_ONE_RE = re.compile(r"\b(?:a\s+specific|each|another|the\s+other)\s+one\b", re.IGNORECASE)
 
 
 def condense_query(
@@ -1608,7 +1647,11 @@ def condense_query(
         "",
     )
     if last_user_q and last_user_q.lower() != clean_q.lower():
-        if len(clean_q.split()) <= 6 or _FOLLOWUP_PRONOUN_RE.search(clean_q):
+        if (
+            len(clean_q.split()) <= 6
+            or _FOLLOWUP_PRONOUN_RE.search(clean_q)
+            or _ELLIPTICAL_ONE_RE.search(clean_q)
+        ):
             return f"{last_user_q} {clean_q}"
     return clean_q
 
@@ -1673,7 +1716,8 @@ def query_pdf(
     score_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
     llm_client: Optional[LLMClient] = None,
     chat_history: Optional[List[Dict[str, str]]] = None,
-    rerank: bool = False,
+    mode: str = DEFAULT_RETRIEVAL_MODE,
+    rerank: bool = SETTINGS.rerank,
     filter_document_ids: Optional[List[str]] = None,
     answerability_threshold: float = DEFAULT_ANSWERABILITY_THRESHOLD,
     on_token: Optional[Callable[[str], None]] = None,
@@ -1698,16 +1742,33 @@ def query_pdf(
         query_text=search_query,
         top_k=top_k,
         score_threshold=score_threshold,
+        mode=mode,
+        rrf_k=SETTINGS.rrf_k,
         rerank=rerank,
-        filter_document_ids=filter_document_ids
+        filter_document_ids=filter_document_ids,
+        hybrid_weights=DEFAULT_HYBRID_WEIGHTS,
     )
 
-    top_score = float(retrieved_results[0].score) if retrieved_results else 0.0
-    if not retrieved_results or (answerability_threshold > 0.0 and top_score < answerability_threshold):
+    # Evaluate the 0.65 answerability gate against the max first-stage score over the
+    # same top_k first-stage pool (captured in pool_max_first_stage_score when reranking),
+    # so toggling rerank=True reorders passages without altering calibrated gate decisions.
+    gate_score = (
+        max(
+            float(
+                r.pool_max_first_stage_score
+                if r.pool_max_first_stage_score is not None
+                else (r.first_stage_score if r.first_stage_score is not None else r.score)
+            )
+            for r in retrieved_results
+        )
+        if retrieved_results
+        else 0.0
+    )
+    if not retrieved_results or (answerability_threshold > 0.0 and gate_score < answerability_threshold):
         reason = (
             "No passages exceeded the similarity threshold."
             if not retrieved_results
-            else f"Top retrieval score ({top_score:.3f}) is below answerability threshold ({answerability_threshold:.2f})."
+            else f"Top first-stage retrieval score ({gate_score:.3f}) is below answerability threshold ({answerability_threshold:.2f})."
         )
         is_llm = llm_client.is_configured()
         return RAGResponse(

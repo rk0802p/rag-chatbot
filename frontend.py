@@ -246,10 +246,16 @@ with st.sidebar:
     )
     enable_rerank = st.checkbox(
         "Cross-Encoder Reranking",
-        value=False,
+        value=SETTINGS.rerank,
         help="Re-score retrieved candidates with ms-marco-MiniLM-L-6-v2 for higher precision"
     )
-    st.caption("⚡ **Hybrid Search Active:** Dense FAISS + Sparse BM25 + Acronym Resolution")
+    _mode_captions = {
+        "hybrid": "⚡ **Hybrid Search Active:** Dense FAISS + Sparse BM25 + Acronym Resolution",
+        "rrf": "⚡ **RRF Search Active:** Reciprocal Rank Fusion (Dense FAISS + Sparse BM25)",
+        "dense": "⚡ **Dense Search Active:** Cosine Similarity (FAISS)",
+        "bm25": "⚡ **BM25 Search Active:** Sparse Lexical Matching",
+    }
+    st.caption(_mode_captions.get(SETTINGS.retrieval_mode, f"⚡ **Retrieval Mode:** `{SETTINGS.retrieval_mode}`"))
 
     st.divider()
 
@@ -287,12 +293,12 @@ with st.sidebar:
 
     elif provider == "Auto (.env)":
         resolved = resolve_provider_config("llm")
-        if resolved is not None:
-            active_provider = resolved["provider"]
-            active_api_key = resolved["api_key"]
-            active_base_url = resolved["base_url"]
-            selected_model = resolved["model"]
-            active_headers = resolved.get("default_headers") or None
+        if resolved is not None and resolved.is_configured:
+            active_provider = resolved.provider
+            active_api_key = resolved.api_key
+            active_base_url = resolved.base_url
+            selected_model = resolved.model
+            active_headers = resolved.default_headers or None
             st.caption(f"🟢 Auto-detected `{active_provider}` (`{selected_model}`)")
         else:
             st.caption("🟡 No API key found in `.env`; falling back to Built-in engine")
@@ -314,8 +320,8 @@ with st.sidebar:
         )
         resolved = resolve_provider_config("llm")
         env_prov_key = (
-            resolved["api_key"]
-            if resolved and resolved["provider"] == prov_name
+            resolved.api_key
+            if resolved and resolved.provider == prov_name
             else None
         )
         if not env_prov_key:
@@ -491,7 +497,7 @@ if user_input:
         provider=active_provider,
         default_headers=active_headers,
     )
-    retrieval_label = "hybrid + rerank" if enable_rerank else SETTINGS.retrieval_mode
+    retrieval_label = f"{SETTINGS.retrieval_mode} + rerank" if enable_rerank else SETTINGS.retrieval_mode
 
     # Generate answer
     with st.chat_message("assistant"):
@@ -512,6 +518,7 @@ if user_input:
                     score_threshold=score_threshold,
                     llm_client=llm_client,
                     chat_history=llm_history,
+                    mode=SETTINGS.retrieval_mode,
                     rerank=enable_rerank,
                     filter_document_ids=selected_doc_ids,
                     on_token=_on_token if llm_client.is_configured() else None,
