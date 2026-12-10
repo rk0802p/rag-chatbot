@@ -287,12 +287,12 @@ with st.sidebar:
 
     elif provider == "Auto (.env)":
         resolved = resolve_provider_config("llm")
-        if resolved is not None:
-            active_provider = resolved["provider"]
-            active_api_key = resolved["api_key"]
-            active_base_url = resolved["base_url"]
-            selected_model = resolved["model"]
-            active_headers = resolved.get("default_headers") or None
+        if resolved is not None and resolved.is_configured:
+            active_provider = resolved.provider
+            active_api_key = resolved.api_key
+            active_base_url = resolved.base_url
+            selected_model = resolved.model
+            active_headers = resolved.default_headers or None
             st.caption(f"🟢 Auto-detected `{active_provider}` (`{selected_model}`)")
         else:
             st.caption("🟡 No API key found in `.env`; falling back to Built-in engine")
@@ -314,8 +314,8 @@ with st.sidebar:
         )
         resolved = resolve_provider_config("llm")
         env_prov_key = (
-            resolved["api_key"]
-            if resolved and resolved["provider"] == prov_name
+            resolved.api_key
+            if resolved and resolved.provider == prov_name
             else None
         )
         if not env_prov_key:
