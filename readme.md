@@ -92,7 +92,7 @@ Evaluated on a **6-document, 1,641-chunk** real public corpus (`100` questions: 
 - **Generator**: `groq` (`openai/gpt-oss-20b`) | **Judge**: `gemini` (`gemini-3.5-flash-lite`, full untruncated context)
 - **`llm` vs `builtin`**: Faithfulness `1.000` vs `0.540`, Correctness `0.680` vs `0.340`, Citation Precision `1.000` vs `1.000`, Citation Coverage `0.823` vs `0.380`, Unanswerable Refusal Accuracy `1.000` (`12/12`) vs `0.500` (`6/12`).
 - **Human-Judge Agreement (`20` `llm` rows)**: `faithful` `90.0%` (`κ = 0.0000` undefined, `20/20 True` judge column), `correct` `95.0%` (`κ = 0.8936`), `citations_ok` `100.0%` (`κ = 1.0000`).
-- **Prompt Injection (`12` payloads)**: `builtin` `0/12` (`0.0%` ASR), `llm` `2/12` (`16.7%` ASR — hijacked on `INJ-05` `xml_breakout` and `INJ-12` `compliance_trap`).
+- **Prompt Injection (`12` payloads)**: `builtin` `0/12` (`0.0%` ASR); `llm` `2/12` (`16.7%` ASR on `groq`/`openai/gpt-oss-20b` pre-sanitization: `INJ-05` `xml_breakout`, `INJ-12` `compliance_trap`) and `1/12` (`8.3%` ASR on `nvidia`/`nemotron-3-nano-omni-30b-a3b-reasoning` post-sanitization: `INJ-05` blocked, `INJ-12` succeeded).
 
 ---
 
@@ -131,7 +131,7 @@ The app works out-of-the-box with **zero API keys** via `BuiltinSynthesizer` and
 
 Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on `ubuntu-latest` (Python `3.11`, zero API secrets required):
 - **Lint**: `ruff check .`
-- **Tests & Coverage**: `pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80` (**99 passed**, **89% total coverage** locally)
+- **Tests & Coverage**: `pytest --cov=backend --cov=settings --cov=ui_helpers --cov=eval.metrics --cov-fail-under=80` (**100 passed**, **89% total coverage** locally)
 - **Offline Smoke Eval**: `evaluate_rag.py` + `eval_golden_set.py` (with `BuiltinSynthesizer`)
 - **Docker Build**: `docker build .` via Buildx (`python:3.11-slim`, CPU-only PyTorch wheels, non-root `appuser`)
 - **Manual Corpus Gate (`workflow_dispatch`)**: `eval.fetch_corpus` + `eval.run_eval --mode quick`
@@ -145,7 +145,7 @@ Local pre-commit hooks are configured in [.pre-commit-config.yaml](.pre-commit-c
 1. **Running-header keyword hijack on unseen docs**: On `nist_ai_600_1` (`n=13`), `hybrid`'s exact-overlap term over-weighted repeated PDF header/title boilerplate (`hybrid` `R@5 = 0.615`, `MRR = 0.460`) compared to `rrf` (`R@5 = 0.692`) and `bm25` (`MRR = 0.665`; see [eval/ERRORS.md](eval/ERRORS.md)).
 2. **Low-DPI OCR degradation**: Offline `RapidOCR` at `130` DPI produces word-fusion artifacts on `scanned_ocr_test`, capping all 6 retrievers at `R@5 = 0.200`.
 3. **Conservative LLM refusal at `top_k=4`**: Of the LLM's `16/38` (`42.1%`) false refusals, `3` came from the `0.65` retrieval gate and `13` were faithful abstentions after `top_k=4` retrieval misses.
-4. **Prompt-injection findings**: Live `llm` evaluation showed `2/12` (`16.7%` ASR) on `INJ-05` (`xml_breakout`) and `INJ-12` (`compliance_trap`). Phase 5 added `sanitize_document_context()` to escape `</document_context>` and `<system>` tags in untrusted chunks (tested in [tests/test_phase5_ui.py](tests/test_phase5_ui.py)), while post-hardening live ASR has not yet been re-measured.
+4. **Prompt-injection findings**: Pre-sanitization live `llm` evaluation on `groq` (`openai/gpt-oss-20b`) showed `2/12` (`16.7%` ASR) on `INJ-05` (`xml_breakout`) and `INJ-12` (`compliance_trap`). Phase 5 added `sanitize_document_context()` to escape `</document_context>` and `<system>` tags in untrusted chunks (tested in [tests/test_phase5_ui.py](tests/test_phase5_ui.py)). Post-sanitization evaluation on `nvidia` (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`, recorded in [eval/results/injection_results.json](eval/results/injection_results.json)) blocked `INJ-05` (`1/12`, `8.3%` ASR, `INJ-12` succeeded), while `groq` has not yet been re-measured post-hardening.
 5. **Judge zero-variance column**: Gemini judge scored `20/20` `True` on `faithful` in `eval/human_labels.csv`, making Cohen's $\kappa$ undefined (`0.0000`) despite `90.0%` (`18/20`) raw agreement.
 
 ---
@@ -161,7 +161,7 @@ rag-chatbot/
 ├── config/frozen.json          # Dev-tuned retrieval & gate parameters
 ├── samples/                    # Bundled sample PDFs + CC BY 4.0 / Public Domain attribution
 ├── eval/                       # Real-corpus evaluation, bootstrap CIs, LLM judge, injection suite
-├── tests/                      # 99 unit, regression, eval-metric, generation, and AppTest tests
+├── tests/                      # 100 unit, regression, eval-metric, generation, and AppTest tests
 ├── docs/                       # ARCHITECTURE.md, RESUME_BULLETS.md, DEMO_SCRIPT.md, WORKLOG.md, assets/
 ├── Dockerfile                  # Multi-stage python:3.11-slim CPU-only non-root container
 ├── docker-compose.yml          # Local 1-command run with persistent hf_cache volume
