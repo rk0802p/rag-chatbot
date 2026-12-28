@@ -90,7 +90,7 @@ docker compose up --build -d
 # App opens at http://localhost:8501 (healthcheck: /_stcore/health)
 ```
 
-Optional `.env` provider keys, `DEMO_MODE` flag, and CI details are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Optional `.env` provider keys and CI details are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ---
 
@@ -126,7 +126,7 @@ rag-chatbot/
 ├── samples/              # Bundled public sample PDFs (CC BY 4.0 / Public Domain)
 ├── eval/                 # Corpus scripts, metrics, bootstrap CIs, judge, injection suite
 ├── tests/                # 100 unit, regression, eval, generation, and AppTest tests
-├── docs/                 # ARCHITECTURE.md, CONFIGURATION.md, WORKLOG.md, assets/
+├── docs/                 # ARCHITECTURE.md, CONFIGURATION.md, assets/
 ├── Dockerfile            # Multi-stage CPU-only python:3.11-slim non-root container
 ├── docker-compose.yml    # One-command local run with persistent hf_cache volume
 └── Makefile              # install, lint, test, run, eval-quick, docker targets
