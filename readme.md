@@ -133,9 +133,10 @@ $env:DEMO_MODE="true"
 .venv\Scripts\streamlit.exe run demo/app.py
 ```
 
-### What Is Turned Off in Demo Mode
-- **LLM synthesis & API keys:** Locked to the zero-key built-in extractive engine (`no LLM calls`, no API key prompt, no server key). Answers are extracted directly from the PDF text.
-- **Cross-encoder reranking:** Disabled and never loaded to stay within free-tier RAM limits.
+### Demo Mode Configuration
+- **Default AI engine:** Locked to the zero-key **built-in extractive engine** by default (no LLM calls, no server API key).
+- **Optional BYO API key (session only):** Visitors can optionally select `Groq`, `Gemini`, `NVIDIA NIM`, `OpenRouter`, or `OpenAI (Cloud)` and enter their own API key. Keys stay strictly inside that visitor's Streamlit session (`st.session_state`) — never written to `os.environ`, never read from server `.env`, never cached, and never shared with other visitors.
+- **Cross-encoder reranking:** **Opt-in and off by default** (`value=False` in demo mode) so visitors can enable `ms-marco-MiniLM-L-6-v2` if needed while keeping default memory and latency low.
 - **OCR (`RapidOCR`):** Disabled and not installed in `demo/requirements.txt`; scanned/image-only PDFs return a clear error.
 - **Persistent save/load:** Hidden so each visitor's uploads and FAISS index stay isolated in memory and are not saved permanently.
 - **Upload cap:** PDF only, **10 MB max** (enforced in both `.streamlit/config.toml` and `frontend.py`).

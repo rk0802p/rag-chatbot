@@ -1,9 +1,10 @@
 """
 Streamlit Community Cloud entrypoint for public DEMO_MODE deployment.
 
-Sets DEMO_MODE=true before importing settings/backend so the app always runs
-with the zero-key built-in extractive engine, no OCR, no cross-encoder
-reranking, and a 10 MB per-file upload cap.
+Sets DEMO_MODE=true before importing settings/backend so the app defaults to
+the zero-key built-in extractive engine, keeps optional visitor API keys
+in session only, leaves cross-encoder reranking opt-in (off by default),
+disables OCR, and enforces a 10 MB per-file upload cap.
 
 Streamlit Community Cloud settings:
 - Main file path: demo/app.py

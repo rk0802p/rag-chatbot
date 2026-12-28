@@ -273,8 +273,12 @@ with st.sidebar:
         help="Cosine similarity score cutoff (-1.0 to 1.0)"
     )
     if SETTINGS.demo_mode:
-        enable_rerank = False
-        st.caption("ℹ️ Cross-encoder reranking is turned off in this public demo to keep memory usage low.")
+        enable_rerank = st.checkbox(
+            "Cross-Encoder Reranking (Optional)",
+            value=False,
+            help="Off by default in the public demo. Opt in to re-score retrieved candidates with ms-marco-MiniLM-L-6-v2 (higher precision, slower on CPU, extra memory)."
+        )
+        st.caption("ℹ️ Cross-encoder reranking is optional and off by default to keep demo latency and memory low.")
     else:
         enable_rerank = st.checkbox(
             "Cross-Encoder Reranking",
@@ -294,8 +298,19 @@ with st.sidebar:
     # LLM Provider Configuration
     st.markdown("### 🤖 AI Model & Provider")
     if SETTINGS.demo_mode:
-        provider = "Built-in (Free / No Key Required)"
-        st.caption("🟢 Public demo uses extracted text only (no LLM calls, no API key required).")
+        provider = st.selectbox(
+            "AI Engine",
+            options=[
+                "Built-in (Free / No Key Required)",
+                "Groq",
+                "Gemini",
+                "NVIDIA NIM",
+                "OpenRouter",
+                "OpenAI (Cloud)",
+            ],
+            index=0,
+            help="Defaults to the free built-in extractive engine. Optionally bring your own API key (kept in your session only)."
+        )
     else:
         provider = st.selectbox(
             "AI Engine",
@@ -314,8 +329,8 @@ with st.sidebar:
             help="Choose between the built-in free document engine, .env auto-detected provider, cloud APIs, or local models"
         )
 
-    env_api_key = SETTINGS.openai_api_key or ""
-    env_base_url = SETTINGS.openai_base_url or ""
+    env_api_key = "" if SETTINGS.demo_mode else (SETTINGS.openai_api_key or "")
+    env_base_url = "" if SETTINGS.demo_mode else (SETTINGS.openai_base_url or "")
 
     active_base_url = None
     active_api_key = None
@@ -348,47 +363,62 @@ with st.sidebar:
         }
         prov_name = prov_key_map[provider]
         spec = PROVIDER_SPECS[prov_name]
+        key_help = (
+            "Kept in your session only — never written to environment variables, cached, or shared with other visitors."
+            if SETTINGS.demo_mode
+            else f"Leave blank to use {spec.key_env} from .env"
+        )
         key_input = st.text_input(
             f"{provider} API Key",
             value="",
             type="password",
-            help=f"Leave blank to use {spec.key_env} from .env"
+            key=f"api_key_input_{prov_name}",
+            help=key_help,
         )
-        resolved = resolve_provider_config("llm")
-        env_prov_key = (
-            resolved.api_key
-            if resolved and resolved.provider == prov_name
-            else None
-        )
-        if not env_prov_key:
-            import os as _os
-            env_prov_key = _os.getenv(spec.key_env, "").strip() or None
-        active_api_key = key_input.strip() or env_prov_key
+        if SETTINGS.demo_mode:
+            active_api_key = key_input.strip() or None
+        else:
+            resolved = resolve_provider_config("llm")
+            env_prov_key = (
+                resolved.api_key
+                if resolved and resolved.provider == prov_name
+                else None
+            )
+            if not env_prov_key:
+                import os as _os
+                env_prov_key = _os.getenv(spec.key_env, "").strip() or None
+            active_api_key = key_input.strip() or env_prov_key
         active_base_url = spec.base_url
         active_provider = prov_name
         selected_model = st.text_input("Model", value=spec.default_model)
         if active_api_key:
-            st.caption(f"🟢 {provider} `{selected_model}` configured")
+            st.caption(f"🟢 {provider} `{selected_model}` configured (session only)" if SETTINGS.demo_mode else f"🟢 {provider} `{selected_model}` configured")
         else:
             st.caption(f"🟡 Paste your {provider} key or use Built-in engine")
 
     elif provider == "OpenAI (Cloud)":
+        key_help = (
+            "Kept in your session only — never written to environment variables, cached, or shared with other visitors."
+            if SETTINGS.demo_mode
+            else "Leave blank to use OPENAI_API_KEY from environment"
+        )
         api_key_input = st.text_input(
             "OpenAI API Key",
             value="",
             type="password",
-            help="Leave blank to use OPENAI_API_KEY from environment"
+            key="api_key_input_openai",
+            help=key_help,
         )
-        active_api_key = api_key_input.strip() or env_api_key.strip() or None
+        active_api_key = api_key_input.strip() or (None if SETTINGS.demo_mode else (env_api_key.strip() or None))
         selected_model = st.selectbox(
             "Model",
             options=["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
             index=0
         )
-        active_base_url = env_base_url.strip() or None
+        active_base_url = None if SETTINGS.demo_mode else (env_base_url.strip() or None)
         active_provider = "openai"
         if active_api_key:
-            st.caption(f"🟢 OpenAI `{selected_model}` active")
+            st.caption(f"🟢 OpenAI `{selected_model}` active (session only)" if SETTINGS.demo_mode else f"🟢 OpenAI `{selected_model}` active")
         else:
             st.caption("🟡 Paste OpenAI key or use Built-in engine")
 
@@ -490,8 +520,9 @@ st.markdown("Ask precise questions and receive answers grounded strictly in your
 
 if SETTINGS.demo_mode:
     st.info(
-        "**Public Demo Mode:** Answers are **extracted directly from the PDF text** (not LLM-generated). "
-        "Cross-encoder reranking and OCR are disabled to stay within free-tier memory limits. "
+        "**Public Demo Mode:** Defaults to **built-in extractive answers** (no server API key required). "
+        "Optionally select a provider in the sidebar to **bring your own API key** (kept in your session only — never saved or shared). "
+        "Cross-encoder reranking is **optional and off by default**; OCR is disabled. "
         "Uploads are isolated per session, capped at 10 MB, and never saved permanently — please do not upload private documents."
     )
 
