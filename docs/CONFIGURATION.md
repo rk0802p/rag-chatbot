@@ -36,18 +36,6 @@ Held-out evaluation uses [`config/frozen.json`](../config/frozen.json):
 
 ---
 
-## Optional `DEMO_MODE` Flag
-
-This repository is intended to be run **locally** (no hosted public demo is deployed). If you want to test the lightweight ephemeral profile locally (e.g., 10 MB upload cap, OCR disabled, reranking opt-in, session-only BYO keys, persistent save/load hidden):
-
-```powershell
-$env:DEMO_MODE="true"
-.venv\Scripts\pip.exe install -r demo/requirements.txt
-.venv\Scripts\streamlit.exe run demo/app.py
-```
-
----
-
 ## CI & Quality Gates
 
 Every push and pull request runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on `ubuntu-latest` (Python `3.11`, zero API secrets required):

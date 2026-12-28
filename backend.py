@@ -1536,12 +1536,6 @@ class LLMClient:
 # High-Level End-to-End Orchestrator & Backward Compatibility API
 # ============================================================================
 
-def extract_text_from_pdf(pdf_path: str) -> str:
-    """Backward-compatible function: extracts merged text from a PDF path."""
-    pages = PDFProcessor.extract_pages(pdf_path)
-    return "\n".join([page["text"] for page in pages])
-
-
 def chunk_text(
     text: str,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
