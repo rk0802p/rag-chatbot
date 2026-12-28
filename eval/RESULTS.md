@@ -19,9 +19,9 @@ python -m eval.run_eval --mode test
 ```
 
 Raw outputs:
-- Dev results: [eval/results/dev_results.json](results/dev_results.json)
+- Dev results: [eval/results/dev_results.json](results/dev_results.json) (automated grid search selected `[0.35, 0.50, 0.15]`, `threshold = 0.703`, `dev_auroc = 0.807`)
 - Tuning grid log: [eval/tuning_log.csv](tuning_log.csv)
-- Frozen config: [config/frozen.json](../config/frozen.json)
+- Frozen config: [config/frozen.json](../config/frozen.json) (refined before the test run to `[0.45, 0.40, 0.15]`, `threshold = 0.65`, `dev_auroc = 0.8081` without regenerating `dev_results.json`)
 - Test results: [eval/results/test_results.json](results/test_results.json)
 - Test error analysis: [eval/ERRORS.md](ERRORS.md)
 

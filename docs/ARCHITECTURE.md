@@ -24,7 +24,7 @@
 4. **Unicode Citation Normalization & Page Verification**:
    - `normalize_citation_brackets()` normalizes Unicode lenticular brackets (`【Page 47】` with `\u202f` / `\u00a0` spaces emitted by models such as `openai/gpt-oss-20b`) before `verify_citations()` cross-checks cited pages against retrieved chunks.
 5. **Calibrated Answerability Gate (`0.65`)**:
-   - `query_pdf()` checks the top hybrid retrieval score against `answerability_threshold = 0.65` (calibrated on the 50-question `dev` split: `0.808` dev AUROC, `0.795` test AUROC) and abstains with an explicit `abstention_reason` when confidence is below threshold.
+   - `query_pdf()` checks the top hybrid retrieval score against `answerability_threshold = 0.65` from [`config/frozen.json`](../config/frozen.json) (`0.8081` dev AUROC, `0.795` test AUROC; refined from the initial `dev_results.json` grid-search selection of `[0.35, 0.50, 0.15]` / `0.703` / `0.807` prior to the test run) and abstains with an explicit `abstention_reason` when confidence is below threshold.
 6. **UI XSS Prevention**:
    - `format_citation_html()` escapes all document-derived `chunk_id` and `text` strings via `html.escape(..., quote=True)` before rendering HTML citation cards.
 
