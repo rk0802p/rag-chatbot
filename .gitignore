@@ -38,3 +38,6 @@ Thumbs.db
 
 # Downloaded evaluation corpus PDFs (reproducibly fetched via eval/fetch_corpus.py)
 eval/corpus/*.pdf
+
+# Local study notes
+STUDY_GUIDE.md
