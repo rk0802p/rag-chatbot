@@ -71,7 +71,7 @@ Detailed module boundaries, persistence, security controls, and engineering trad
 
 ## 📊 Verified Evaluation Summary
 
-Evaluated on a **6-document, 1,641-chunk** real public corpus (`100` questions: `50` dev / `50` held-out test, frozen config in [config/frozen.json](config/frozen.json): `hybrid`, `1200/225` chunking, weights `[0.45, 0.40, 0.15]`, `answerability_threshold = 0.65`).
+Evaluated on a **6-document, 1,641-chunk** real public corpus (`100` questions: `50` dev / `50` held-out test, frozen config in [config/frozen.json](config/frozen.json): `hybrid`, `1200/225` chunking, weights `[0.45, 0.40, 0.15]`, `answerability_threshold = 0.65`). Note: automated grid search in [eval/results/dev_results.json](eval/results/dev_results.json) initially selected `[0.35, 0.50, 0.15]` / `0.703` (`0.807` dev AUROC); `config/frozen.json` was refined to `[0.45, 0.40, 0.15]` / `0.65` (`0.8081` dev AUROC) before the held-out test run without regenerating `dev_results.json`.
 
 ### Held-Out Test Retrieval (`n = 38` answerable, `10,000` bootstrap resamples)
 
@@ -118,8 +118,32 @@ python -m venv .venv
 .venv\Scripts\pip.exe install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements.lock
 .venv\Scripts\ruff.exe check .
 .venv\Scripts\python.exe -m pytest -q
-.venv\Scripts\streamlit.exe run frontend.py
 ```
+
+---
+
+## 🌐 Public Demo Mode (`DEMO_MODE=true`)
+
+A lightweight read-only/ephemeral configuration is available for **Streamlit Community Cloud** (free tier) behind `DEMO_MODE=true`. Local behavior is completely unchanged when `DEMO_MODE` is unset or `false`.
+
+### Run Locally in Demo Mode
+```powershell
+$env:DEMO_MODE="true"
+.venv\Scripts\pip.exe install -r demo/requirements.txt
+.venv\Scripts\streamlit.exe run demo/app.py
+```
+
+### What Is Turned Off in Demo Mode
+- **LLM synthesis & API keys:** Locked to the zero-key built-in extractive engine (`no LLM calls`, no API key prompt, no server key). Answers are extracted directly from the PDF text.
+- **Cross-encoder reranking:** Disabled and never loaded to stay within free-tier RAM limits.
+- **OCR (`RapidOCR`):** Disabled and not installed in `demo/requirements.txt`; scanned/image-only PDFs return a clear error.
+- **Persistent save/load:** Hidden so each visitor's uploads and FAISS index stay isolated in memory and are not saved permanently.
+- **Upload cap:** PDF only, **10 MB max** (enforced in both `.streamlit/config.toml` and `frontend.py`).
+- **Sample PDF:** Includes `samples/ragas_paper.pdf` (378 KB, CC BY 4.0) with 3 one-click example questions (2 answerable, 1 unanswerable).
+- **Streamlit Community Cloud:** Set main file path to `demo/app.py` (Streamlit discovers `demo/requirements.txt` automatically without touching the root `requirements.txt`) and Secrets to `DEMO_MODE = "true"`.
+- **Wake note:** Free Streamlit Community Cloud apps sleep after inactivity and need one click on the wake button to start back up.
+- **Live link:** *Pending deployment approval — add here only after the deployed app passes the 3 sample questions.*
+- **Demo GIF placeholder:** `<!-- Add hosted demo GIF URL here after deployment -->`
 
 ### Multi-Provider LLM Configuration (Optional)
 The app works out-of-the-box with **zero API keys** via `BuiltinSynthesizer` and bundled sample PDFs ([samples/README.md](samples/README.md) — `samples/ragas_paper.pdf` under **CC BY 4.0** by Es et al., EACL 2024; `samples/nist_csf2_excerpt.pdf` Public Domain). To enable generative synthesis, copy `.env.example` to `.env` or enter a key in the sidebar:

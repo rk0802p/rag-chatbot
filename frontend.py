@@ -112,7 +112,16 @@ def _ingest_pdf_items(items: List[tuple]) -> int:
 
         with st.spinner(f"Ingesting '{filename}'..."):
             try:
-                pages = PDFProcessor.extract_pages(file_bytes)
+                size_mb = len(file_bytes) / (1024 * 1024)
+                if size_mb > SETTINGS.max_upload_size_mb:
+                    raise PDFExtractionError(
+                        f"File is {size_mb:.1f} MB, which exceeds the {SETTINGS.max_upload_size_mb} MB upload limit."
+                    )
+                pages = PDFProcessor.extract_pages(
+                    file_bytes,
+                    enable_ocr=not SETTINGS.demo_mode,
+                    ocr_dpi=SETTINGS.ocr_dpi,
+                )
                 chunks = TextChunker.chunk_pages(
                     pages=pages,
                     document_name=filename,
@@ -126,7 +135,13 @@ def _ingest_pdf_items(items: List[tuple]) -> int:
                 store.add_chunks(chunks, embeddings)
                 newly_indexed += 1
             except PDFExtractionError as pe:
-                st.error(f"PDF Extraction Failed ({filename}): {str(pe)}")
+                if SETTINGS.demo_mode and "No extractable text" in str(pe):
+                    st.error(
+                        f"PDF Extraction Failed ({filename}): No selectable text found. "
+                        "OCR is disabled in the public demo, so scanned or image-only PDFs cannot be processed."
+                    )
+                else:
+                    st.error(f"PDF Extraction Failed ({filename}): {str(pe)}")
             except Exception as e:
                 st.error(f"Processing Error ({filename}): {str(e)}")
 
@@ -156,11 +171,21 @@ with st.sidebar:
     st.markdown("Upload a document to extract text, build a local FAISS index, and query with grounded AI.")
 
     # File uploader (supports multi-document collections)
+    uploader_label = (
+        f"Upload PDF document(s) (max {SETTINGS.max_upload_size_mb} MB each)"
+        if SETTINGS.demo_mode
+        else "Upload PDF document(s)"
+    )
     uploaded_files = st.file_uploader(
-        "Upload PDF document(s)",
+        uploader_label,
         type=["pdf"],
         accept_multiple_files=True
     )
+    if SETTINGS.demo_mode:
+        st.caption(
+            "PDF only, max 10 MB per file. Uploads stay isolated in your session and are not saved permanently. "
+            "Do not upload private or sensitive documents."
+        )
 
     # Document Ingestion Handler (incrementally adds new files by SHA-256)
     if uploaded_files:
@@ -168,6 +193,8 @@ with st.sidebar:
 
     # Bundled Sample PDFs
     sample_pdfs = list_sample_pdfs()
+    if SETTINGS.demo_mode:
+        sample_pdfs = [item for item in sample_pdfs if item["name"] == "ragas_paper.pdf"] or sample_pdfs[:1]
     if sample_pdfs:
         sample_map = {item["name"]: item["path"] for item in sample_pdfs}
         selected_sample = st.selectbox(
@@ -179,32 +206,33 @@ with st.sidebar:
             with open(sample_map[selected_sample], "rb") as sf:
                 _ingest_pdf_items([(selected_sample, sf.read())])
 
-    # Persistent Collection Save / Load (isolated per session)
-    st.markdown("### 💾 Persistent Collections")
-    collection_name = st.text_input("Collection Name", value="default", help="Saved in your session collection folder")
-    col_save, col_load = st.columns(2)
-    with col_save:
-        if st.button("Save", use_container_width=True, disabled=st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0):
-            try:
-                backend.save_collection(st.session_state.vector_store, collection_name, base_dir=session_collections_dir)
-                st.success(f"Saved '{collection_name}'")
-            except Exception as e:
-                st.error(f"Save failed: {e}")
-    with col_load:
-        available_cols = backend.list_collections(base_dir=session_collections_dir)
-        if st.button("Load", use_container_width=True, disabled=not available_cols):
-            try:
-                target_col = collection_name if collection_name in available_cols else available_cols[0]
-                loaded = backend.load_collection(target_col, base_dir=session_collections_dir)
-                st.session_state.vector_store = loaded
-                st.session_state.current_file_name = ", ".join(
-                    d["document_name"] for d in loaded.list_documents()
-                )
-                st.session_state.doc_stats = compute_doc_stats(loaded)
-                st.session_state.messages = []
-                st.success(f"Loaded '{target_col}' ({loaded.index.ntotal} vectors)")
-            except Exception as e:
-                st.error(f"Load failed: {e}")
+    # Persistent Collection Save / Load (isolated per session; disabled in DEMO_MODE)
+    if not SETTINGS.demo_mode:
+        st.markdown("### 💾 Persistent Collections")
+        collection_name = st.text_input("Collection Name", value="default", help="Saved in your session collection folder")
+        col_save, col_load = st.columns(2)
+        with col_save:
+            if st.button("Save", use_container_width=True, disabled=st.session_state.vector_store is None or st.session_state.vector_store.index.ntotal == 0):
+                try:
+                    backend.save_collection(st.session_state.vector_store, collection_name, base_dir=session_collections_dir)
+                    st.success(f"Saved '{collection_name}'")
+                except Exception as e:
+                    st.error(f"Save failed: {e}")
+        with col_load:
+            available_cols = backend.list_collections(base_dir=session_collections_dir)
+            if st.button("Load", use_container_width=True, disabled=not available_cols):
+                try:
+                    target_col = collection_name if collection_name in available_cols else available_cols[0]
+                    loaded = backend.load_collection(target_col, base_dir=session_collections_dir)
+                    st.session_state.vector_store = loaded
+                    st.session_state.current_file_name = ", ".join(
+                        d["document_name"] for d in loaded.list_documents()
+                    )
+                    st.session_state.doc_stats = compute_doc_stats(loaded)
+                    st.session_state.messages = []
+                    st.success(f"Loaded '{target_col}' ({loaded.index.ntotal} vectors)")
+                except Exception as e:
+                    st.error(f"Load failed: {e}")
 
     # Document Info & Metadata Filter Display
     selected_doc_ids = None
@@ -244,11 +272,15 @@ with st.sidebar:
         step=0.05,
         help="Cosine similarity score cutoff (-1.0 to 1.0)"
     )
-    enable_rerank = st.checkbox(
-        "Cross-Encoder Reranking",
-        value=SETTINGS.rerank,
-        help="Re-score retrieved candidates with ms-marco-MiniLM-L-6-v2 for higher precision"
-    )
+    if SETTINGS.demo_mode:
+        enable_rerank = False
+        st.caption("ℹ️ Cross-encoder reranking is turned off in this public demo to keep memory usage low.")
+    else:
+        enable_rerank = st.checkbox(
+            "Cross-Encoder Reranking",
+            value=SETTINGS.rerank,
+            help="Re-score retrieved candidates with ms-marco-MiniLM-L-6-v2 for higher precision"
+        )
     _mode_captions = {
         "hybrid": "⚡ **Hybrid Search Active:** Dense FAISS + Sparse BM25 + Acronym Resolution",
         "rrf": "⚡ **RRF Search Active:** Reciprocal Rank Fusion (Dense FAISS + Sparse BM25)",
@@ -261,22 +293,26 @@ with st.sidebar:
 
     # LLM Provider Configuration
     st.markdown("### 🤖 AI Model & Provider")
-    provider = st.selectbox(
-        "AI Engine",
-        options=[
-            "Built-in (Free / No Key Required)",
-            "Auto (.env)",
-            "Groq",
-            "Gemini",
-            "NVIDIA NIM",
-            "OpenRouter",
-            "OpenAI (Cloud)",
-            "Local (Ollama / LM Studio)",
-            "Custom Endpoint"
-        ],
-        index=0,
-        help="Choose between the built-in free document engine, .env auto-detected provider, cloud APIs, or local models"
-    )
+    if SETTINGS.demo_mode:
+        provider = "Built-in (Free / No Key Required)"
+        st.caption("🟢 Public demo uses extracted text only (no LLM calls, no API key required).")
+    else:
+        provider = st.selectbox(
+            "AI Engine",
+            options=[
+                "Built-in (Free / No Key Required)",
+                "Auto (.env)",
+                "Groq",
+                "Gemini",
+                "NVIDIA NIM",
+                "OpenRouter",
+                "OpenAI (Cloud)",
+                "Local (Ollama / LM Studio)",
+                "Custom Endpoint"
+            ],
+            index=0,
+            help="Choose between the built-in free document engine, .env auto-detected provider, cloud APIs, or local models"
+        )
 
     env_api_key = SETTINGS.openai_api_key or ""
     env_base_url = SETTINGS.openai_base_url or ""
@@ -452,11 +488,32 @@ def _render_assistant_extras(
 st.title("📄💬 Chat with Your PDF")
 st.markdown("Ask precise questions and receive answers grounded strictly in your document's text with page citations.")
 
+if SETTINGS.demo_mode:
+    st.info(
+        "**Public Demo Mode:** Answers are **extracted directly from the PDF text** (not LLM-generated). "
+        "Cross-encoder reranking and OCR are disabled to stay within free-tier memory limits. "
+        "Uploads are isolated per session, capped at 10 MB, and never saved permanently — please do not upload private documents."
+    )
+
 # Active Document Warning / Banner
 if st.session_state.vector_store is None:
     st.info("👈 **Upload a PDF or try a bundled sample PDF in the sidebar** to start asking questions.")
 else:
     st.caption(f"Active Document: **{st.session_state.current_file_name}** | Chunks: **{st.session_state.doc_stats.get('chunks', 0)}**")
+
+# Example questions in DEMO_MODE when sample PDF is loaded
+pending_example_q: Optional[str] = None
+if SETTINGS.demo_mode and st.session_state.vector_store is not None:
+    st.markdown("**Try an example question:**")
+    ex_cols = st.columns(3)
+    example_questions = [
+        "How is answer relevance computed using cosine similarity?",
+        "What is WikiEval?",
+        "What was Apple Q4 2024 iPhone revenue?",
+    ]
+    for col, eq in zip(ex_cols, example_questions):
+        if col.button(eq, use_container_width=True):
+            pending_example_q = eq
 
 # Render Conversation History
 for msg_idx, msg in enumerate(st.session_state.messages):
@@ -478,10 +535,11 @@ for msg_idx, msg in enumerate(st.session_state.messages):
             )
 
 # Chat Input & Response Generation
-user_input = st.chat_input(
+chat_prompt = st.chat_input(
     "Ask anything about your document...",
     disabled=(st.session_state.vector_store is None)
 )
+user_input = pending_example_q or chat_prompt
 
 if user_input:
     # Append user question

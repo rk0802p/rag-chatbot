@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import sys
 from typing import Any, Dict, Optional, Tuple
 from dotenv import load_dotenv
 
@@ -180,6 +181,7 @@ class Settings:
 
     max_upload_size_mb: int = 25
     ocr_dpi: int = 130
+    demo_mode: bool = False
 
 
 def load_frozen_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
@@ -197,6 +199,18 @@ def load_frozen_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
     except Exception as exc:
         logger.warning(f"Failed to parse frozen config at '{target}': {exc}; falling back to built-in defaults.")
         return {}
+
+
+def _read_streamlit_secret(key: str) -> str:
+    """Safely reads a top-level key from st.secrets when running under Streamlit."""
+    if "streamlit" not in sys.modules:
+        return ""
+    try:
+        st = sys.modules["streamlit"]
+        val = st.secrets.get(key, "")
+        return str(val).strip() if val is not None else ""
+    except Exception:
+        return ""
 
 
 def load_settings(frozen_path: Optional[Path] = None) -> Settings:
@@ -231,6 +245,16 @@ def load_settings(frozen_path: Optional[Path] = None) -> Settings:
     else:
         retrieval_mode = raw_mode
 
+    env_demo = os.getenv("DEMO_MODE", "").strip().lower()
+    if not env_demo:
+        env_demo = _read_streamlit_secret("DEMO_MODE").lower()
+    demo_mode = env_demo in ("1", "true", "yes", "on")
+
+    max_upload_mb = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10" if demo_mode else "25"))
+    if demo_mode:
+        rerank = False
+        max_upload_mb = min(max_upload_mb, 10)
+
     return Settings(
         embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
         reranker_model=os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"),
@@ -249,8 +273,9 @@ def load_settings(frozen_path: Optional[Path] = None) -> Settings:
         rerank=rerank,
         hybrid_weights=hybrid_weights,
         rrf_k=int(os.getenv("RAG_RRF_K", "60")),
-        max_upload_size_mb=int(os.getenv("MAX_UPLOAD_SIZE_MB", "25")),
+        max_upload_size_mb=max_upload_mb,
         ocr_dpi=int(os.getenv("OCR_DPI", "130")),
+        demo_mode=demo_mode,
     )
 
 
